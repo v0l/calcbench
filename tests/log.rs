@@ -69,7 +69,7 @@ fn a_passing_conversion_stays_out_of_the_log_until_debug() {
     let quiet = s.log_text();
     assert!(!quiet.contains("evaluated"), "{quiet}");
     s.run(&["log", "level", "debug"]);
-    let text = std::process::Command::new(env!("CARGO_BIN_EXE_calcbench"))
+    std::process::Command::new(env!("CARGO_BIN_EXE_calcbench"))
         .args(["60", "mph", "to", "m/s"])
         .env("CALCBENCH_DATA", &s.dir)
         .env("CALCBENCH_LOG", "debug")
@@ -105,7 +105,8 @@ fn log_export_copies_the_log_to_a_file() {
 }
 
 #[test]
-fn formula_errors_are_logged_with_the_formula_id() {    let s = Sandbox::new("formula");
+fn formula_errors_are_logged_with_the_formula_id() {
+    let s = Sandbox::new("formula");
     let (ok, out, err) = s.run(&["formula", "ohm", "V=12", "R=470", "I=1"]);
     assert!(!ok, "{out} {err}");
     let text = s.wait_for("formula ohm");
@@ -130,4 +131,5 @@ fn an_unknown_command_fails_with_the_engine_reason() {
     assert!(!ok);
     assert!(err.contains("unknown identifier"), "{err}");
     let text = s.wait_for("failed evaluation nonsense-command");
+    assert!(text.contains("nonsense-command"), "{text}");
 }

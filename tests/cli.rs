@@ -9,7 +9,7 @@ fn run(args: &[&str]) -> (bool, String, String) {
 fn bare_expression_is_evaluated() {
     assert_eq!(run(&["60 mph to m/s"]), (true, "26.8224 m / s".into(), String::new()));
     assert_eq!(run(&["3", "ft", "2", "in", "to", "cm"]).1, "96.52 cm");
-    assert_eq!(run(&["1 kWh / 3.6 MJ"]).0, true);
+    assert!(run(&["1 kWh / 3.6 MJ"]).0);
 }
 
 #[test]

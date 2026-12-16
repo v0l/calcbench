@@ -334,7 +334,6 @@ impl Calc {
     }
 
     pub fn with_digits(digits: usize) -> Self {
-        let digits = digits.clamp(0, usize::MAX);
         let mut calc = Self::new();
         calc.digits = digits;
         calc
@@ -423,6 +422,10 @@ impl Calc {
         let expr = if unit.trim().is_empty() { format!("({left})") } else { format!("(({left}) to {unit})") };
         let out = self.raw(&format!("{expr} to {} sf", self.digits + 7))?;
         parse_leading_number(&out).ok_or_else(|| format!("not a number: {out}"))
+    }
+
+    pub fn show(&self, value: f64) -> String {
+        crate::engine::fmt_sig(value, self.digits)
     }
 
     fn log_to_linear_value(&mut self, src: &str, unit: &str) -> Result<Option<f64>, String> {

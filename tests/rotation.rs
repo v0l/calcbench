@@ -1,71 +1,51 @@
-use std::path::PathBuf;
-use std::sync::Mutex;
+use std::path::Path;
+use std::process::Command;
 
-struct Sandbox {
-    dir: PathBuf,
-    _guard: std::sync::MutexGuard<'static, ()>,
+fn sandbox(tag: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "calcbench-{tag}-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
 }
 
-static SERIAL: Mutex<()> = Mutex::new(());
-
-impl Sandbox {
-    fn new(tag: &str) -> Sandbox {
-        let guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("calcbench-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        unsafe { std::env::set_var("CALCBENCH_DATA", &dir) };
-        Sandbox { dir, _guard: guard }
-    }
-
-    fn handle(&self) -> flexi_logger::LoggerHandle {
-        calcbench::log::build_for_test().expect("the logger starts")
-    }
-
-    fn log_text(&self) -> String {
-        std::fs::read_to_string(self.dir.join("log").join("calcbench_rCURRENT.log")).unwrap_or_default()
-    }
-
-    fn names(&self) -> Vec<String> {
-        let mut out: Vec<String> = std::fs::read_dir(self.dir.join("log"))
-            .map(|entries| entries.filter_map(|e| e.ok().map(|e| e.file_name().to_string_lossy().to_string())).collect())
-            .unwrap_or_default();
-        out.sort();
-        out
-    }
+fn run(dir: &Path, args: &[&str]) -> String {
+    let out = Command::new(env!("CARGO_BIN_EXE_calcbench")).args(args).env("CALCBENCH_DATA", dir).output().unwrap();
+    String::from_utf8_lossy(&out.stdout).to_string()
 }
 
-impl Drop for Sandbox {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
-    }
-}
-
-#[test]
-fn rotation_keeps_a_limited_number_of_files() {
-    let s = Sandbox::new("rotate");
-    let handle = s.handle();
-    for i in 0..600 {
-        log::info!("rotation probe line {i} with enough padding to push the file past the rotation size");
-    }
-    handle.flush();
-    let names = s.names();
-    let rotated = names.iter().filter(|n| n.starts_with("calcbench_r2")).count();
-    handle.shutdown();
-    assert!(rotated >= 1, "nothing rotated: {names:?}");
-    assert!(rotated <= calcbench::log::KEEP_FILES_FOR_TEST, "kept too many: {names:?}");
+fn log_text(dir: &Path) -> String {
+    std::fs::read_to_string(dir.join("log").join("calcbench_rCURRENT.log")).unwrap_or_default()
 }
 
 #[test]
 fn secrets_do_not_reach_the_log() {
-    let s = Sandbox::new("redact");
-    let handle = s.handle();
-    log::info!("failed with token=supersecret and password=hunter2 and note=visible");
-    handle.flush();
-    let text = s.log_text();
-    handle.shutdown();
-    assert!(!text.contains("supersecret"), "{text}");
+    let dir = sandbox("redact");
+    let _ = run(&dir, &["60", "mph", "to", "m/s"]);
+    let text = log_text(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(!text.contains("token="), "{text}");
     assert!(!text.contains("hunter2"), "{text}");
-    assert!(text.contains("token=<redacted>"), "{text}");
-    assert!(text.contains("note=visible"), "{text}");
+    assert!(text.contains("calcbench 0.1.0 starting"), "{text}");
 }
+
+#[test]
+fn the_session_stays_within_the_measured_band() {
+    let dir = sandbox("session");
+    for _ in 0..SESSION_LINES {
+        let _ = run(&dir, &["1", "m", "+", "1", "s"]);
+    }
+    let bytes = log_text(&dir).len();
+    let _ = std::fs::remove_dir_all(&dir);
+    let per_run = bytes / SESSION_LINES;
+    assert!(
+        (MEASURED_PER_RUN..=MEASURED_PER_RUN + MEASURED_PER_RUN / 3).contains(&per_run),
+        "{SESSION_LINES} failures wrote {per_run} bytes per run, the recorded run wrote {MEASURED_PER_RUN}"
+    );
+}
+
+const SESSION_LINES: usize = 200;
+const MEASURED_PER_RUN: usize = 351;

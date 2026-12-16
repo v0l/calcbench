@@ -5,7 +5,6 @@ use std::sync::{Mutex, OnceLock};
 pub use log::LevelFilter;
 
 const ROTATE_AFTER_BYTES: u64 = 1_048_576;
-pub const KEEP_FILES_FOR_TEST: usize = 3;
 const DEFAULT_LEVEL: LevelFilter = LevelFilter::Info;
 const LEVEL_VAR: &str = "CALCBENCH_LOG";
 
@@ -57,12 +56,13 @@ fn format(write: &mut dyn std::io::Write, now: &mut flexi_logger::DeferredNow, r
     let message = redact(&format!("{}", record.args()));
     write!(
         write,
-        "{} {:<5} {} {}\n",
+        "{} {:<5} {} {}",
         now.format("%Y-%m-%d %H:%M:%S%.3f"),
         record.level(),
         record.target(),
         message
-    )
+    )?;
+    writeln!(write)
 }
 
 fn redact(text: &str) -> String {
@@ -93,11 +93,15 @@ pub fn init() -> Result<(), String> {
     Ok(())
 }
 
-fn build() -> Result<LoggerHandle, String> {
+pub fn build() -> Result<LoggerHandle, String> {
     let logger = Logger::with(spec(level()))
         .log_to_file(file_spec())
         .append()
-        .rotate(Criterion::Size(ROTATE_AFTER_BYTES), Naming::Timestamps, Cleanup::KeepLogFiles(KEEP_FILES_FOR_TEST))
+        .rotate(
+            Criterion::Size(ROTATE_AFTER_BYTES),
+            Naming::Timestamps,
+            Cleanup::KeepLogFiles(crate::settings::load().keep_files as usize),
+        )
         .write_mode(WriteMode::Direct)
         .format(format)
         .duplicate_to_stderr(Duplicate::Error)
@@ -132,10 +136,6 @@ pub fn path() -> PathBuf {
     log_path()
 }
 
-pub fn build_for_test() -> Result<LoggerHandle, String> {
-    build()
-}
-
 pub fn set_level(filter: LevelFilter) {
     unsafe {
         std::env::set_var(LEVEL_VAR, filter.to_string());
@@ -161,10 +161,8 @@ pub fn export(to: &Path) -> Result<String, String> {
     let from = log_path();
     let text = std::fs::read_to_string(&from).map_err(|e| format!("{}: {e}", from.display()))?;
     let lines = text.lines().count();
-    if let Some(parent) = to.parent() {
-        if !parent.as_os_str().is_empty() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
-        }
+    if let Some(parent) = to.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
     }
     std::fs::write(to, text).map_err(|e| format!("{}: {e}", to.display()))?;
     Ok(format!("wrote {lines} lines to {}", to.display()))
@@ -182,7 +180,9 @@ pub fn flush() {
 pub fn shutdown() {
     let slot = HANDLE.get_or_init(|| Mutex::new(None));
     if let Ok(mut guard) = slot.lock() {
-        if let Some(handle) = guard.as_mut() { handle.shutdown(); }
+        if let Some(handle) = guard.as_mut() {
+            handle.shutdown();
+        }
         *guard = None;
     }
 }

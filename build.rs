@@ -12,11 +12,7 @@ fn main() {
 }
 
 fn revision() {
-    let describe = git(&["describe", "--always", "--dirty"]);
-    let value = match describe {
-        Some(text) => text,
-        None => String::new(),
-    };
+    let value = git(&["describe", "--always", "--dirty"]).unwrap_or_default();
     println!("cargo:rustc-env=VERGEN_GIT_DESCRIBE={value}");
 }
 

@@ -73,7 +73,7 @@ fn solves_with_units() {
     let s = formula::solve_with_units(&mut calc, ohm, &[("V".into(), "12 V".into()), ("R".into(), "470 ohm".into())]).unwrap();
     assert_eq!(s.symbol, "I");
     assert!((s.value - 12.0 / 470.0).abs() < 1e-12);
-    assert_eq!(s.engineering(), "25.53191489 mA");
+    assert_eq!(s.engineering(10), "25.53191489 mA");
     let s = formula::solve_with_units(&mut calc, ohm, &[("I".into(), "25 mA".into()), ("R".into(), "2 kΩ".into())]).unwrap();
     assert!((s.value - 50.0).abs() < 1e-9);
     assert!(formula::solve_with_units(&mut calc, ohm, &[("V".into(), "12 m".into()), ("R".into(), "1 ohm".into())]).is_err());

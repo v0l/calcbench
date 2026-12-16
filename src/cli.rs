@@ -189,15 +189,14 @@ fn config_command(args: &[String], json: bool) -> Result<String, String> {
             }
         }
         "export" => {
-            let from = args.get(1).map(PathBuf::from);
-            let to = from.clone().unwrap_or_else(|| settings::store_path());
-            let source = from.unwrap_or_else(|| PathBuf::from("-"));
+            let to = args.get(1).map(PathBuf::from).unwrap_or_else(settings::store_path);
+            let source = settings::store_path();
             settings::export(&source, &to)
         }
         "import" => {
             let from = args.get(1).ok_or("usage: config import <file>")?;
             let current = settings::import(&PathBuf::from(from))?;
-            Ok(format!("imported: units_system {}, precision {}", current.units_system, current.precision))
+            Ok(format!("imported: units_system {}, precision {}, keep_files {}", current.units_system, current.precision, current.keep_files))
         }
         other => Err(format!("{other}: not a config command, try get, set, list, export or import")),
     }
@@ -263,7 +262,8 @@ fn formulas(args: &[String], json: bool) -> Result<String, String> {
     if inputs.is_empty() {
         return Ok(describe(f, json));
     }
-    let mut calc = Calc::new();
+    let mut calc = Calc::from_store();
+    let digits = calc.digits();
     let inputs_given: Vec<String> = inputs.iter().map(|(k, v)| format!("{k}={v}")).collect();
     let s = match formula::solve_with_units(&mut calc, f, &inputs) {
         Err(e) => {
@@ -272,7 +272,8 @@ fn formulas(args: &[String], json: bool) -> Result<String, String> {
         }
         Ok(s) => s,
     };
-    debug!("formula {} solved for {}: {}", f.id, s.symbol, s.engineering());
+    let text = s.engineering(digits);
+    debug!("formula {} solved for {}: {}", f.id, s.symbol, text);
     if json {
         Ok(format!(
             "{{\"formula\":{},\"solved\":{},\"name\":{},\"value\":{},\"unit\":{},\"text\":{}}}",
@@ -281,10 +282,10 @@ fn formulas(args: &[String], json: bool) -> Result<String, String> {
             quote(&s.name),
             s.value,
             quote(&s.unit),
-            quote(&s.engineering())
+            quote(&text)
         ))
     } else {
-        Ok(format!("{} = {}  ({})", s.symbol, s.engineering(), s.name))
+        Ok(format!("{} = {}  ({})", s.symbol, text, s.name))
     }
 }
 
@@ -387,8 +388,8 @@ fn divider(args: &[String]) -> Result<String, String> {
         .map(|p| {
             format!(
                 "R1 {} R2 {} ratio {:.5} ({:+.3}%)",
-                crate::formula::engineering(p.r1, "ohm"),
-                crate::formula::engineering(p.r2, "ohm"),
+                crate::formula::engineering(p.r1, "ohm", 10),
+                crate::formula::engineering(p.r2, "ohm", 10),
                 p.ratio,
                 p.error * 100.0
             )
@@ -403,7 +404,7 @@ fn colour(args: &[String]) -> Result<String, String> {
         let names: Vec<String> = args.iter().map(|a| a.to_lowercase()).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
         let (ohms, tol) = tables::colour_value(&refs)?;
-        return Ok(format!("{} {}%", crate::formula::engineering(ohms, "ohm"), crate::engine::fmt_sig(tol, 3)));
+        return Ok(format!("{} {}%", crate::formula::engineering(ohms, "ohm", 10), crate::engine::fmt_sig(tol, 3)));
     }
     let ohms = match first.parse::<f64>() {
         Ok(v) => v,
@@ -419,7 +420,7 @@ fn cap(args: &[String]) -> Result<String, String> {
     let plain = first.len() == 3 && first.chars().all(|c| c.is_ascii_digit()) || (first.len() <= 5 && first.chars().any(|c| matches!(c, 'p' | 'n' | 'u')) && !first.to_lowercase().ends_with('f'));
     if plain {
         let f = tables::capacitor_code(first)?;
-        return Ok(crate::formula::engineering(f, "F"));
+        return Ok(crate::formula::engineering(f, "F", 10));
     }
     let f = Calc::new().value_in(&args.join(" "), "F")?;
     tables::capacitor_to_code(f)

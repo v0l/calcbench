@@ -38,16 +38,24 @@ impl std::str::FromStr for UnitSystem {
 
 pub const MIN_PRECISION: u32 = 2;
 pub const MAX_PRECISION: u32 = 17;
+pub const MIN_KEEP_FILES: u32 = 1;
+pub const MAX_KEEP_FILES: u32 = 10;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Settings {
     pub units_system: UnitSystem,
     pub precision: u32,
+    #[serde(default = "default_keep_files")]
+    pub keep_files: u32,
+}
+
+fn default_keep_files() -> u32 {
+    3
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { units_system: UnitSystem::Metric, precision: 10 }
+        Settings { units_system: UnitSystem::Metric, precision: 10, keep_files: default_keep_files() }
     }
 }
 
@@ -55,6 +63,9 @@ impl Settings {
     fn check(&self) -> Result<(), String> {
         if !(MIN_PRECISION..=MAX_PRECISION).contains(&self.precision) {
             return Err(format!("precision is {MIN_PRECISION} to {MAX_PRECISION}, not {}", self.precision));
+        }
+        if !(MIN_KEEP_FILES..=MAX_KEEP_FILES).contains(&self.keep_files) {
+            return Err(format!("keep_files is {MIN_KEEP_FILES} to {MAX_KEEP_FILES}, not {}", self.keep_files));
         }
         Ok(())
     }
@@ -66,7 +77,7 @@ impl Settings {
     }
 
     pub fn keys() -> Vec<String> {
-        vec!["units_system".to_string(), "precision".to_string()]
+        vec!["units_system".to_string(), "precision".to_string(), "keep_files".to_string()]
     }
 
     pub fn precisions() -> &'static [u32] {
@@ -76,6 +87,7 @@ impl Settings {
         match key {
             "units_system" => Ok(self.units_system.to_string()),
             "precision" => Ok(self.precision.to_string()),
+            "keep_files" => Ok(self.keep_files.to_string()),
             other => Err(format!("no setting {other}: known settings are {}", Settings::keys().join(", "))),
         }
     }
@@ -86,6 +98,10 @@ impl Settings {
             "precision" => {
                 let n: u32 = value.trim().parse().map_err(|_| format!("precision is a whole number, not {value}"))?;
                 self.precision = n;
+            }
+            "keep_files" => {
+                let n: u32 = value.trim().parse().map_err(|_| format!("keep_files is a whole number, not {value}"))?;
+                self.keep_files = n;
             }
             other => return Err(format!("no setting {other}: known settings are {}", Settings::keys().join(", "))),
         }
@@ -169,10 +185,8 @@ pub fn export(from: &Path, to: &Path) -> Result<String, String> {
         std::fs::read_to_string(from).map_err(|e| format!("{}: {e}", from.display()))?
     };
     Settings::parse(&text)?;
-    if let Some(parent) = to.parent() {
-        if !parent.as_os_str().is_empty() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
-        }
+    if let Some(parent) = to.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
     }
     std::fs::write(to, text).map_err(|e| format!("{}: {e}", to.display()))?;
     Ok(format!("wrote settings to {}", to.display()))
