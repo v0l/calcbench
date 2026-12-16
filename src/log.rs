@@ -31,19 +31,6 @@ pub fn log_path() -> PathBuf {
     log_dir().join(format!("{FILE_STEM}_{FILE_INFIX}.log"))
 }
 
-pub fn rotated(stem: &str) -> Vec<PathBuf> {
-    let mut out: Vec<PathBuf> = std::fs::read_dir(log_dir())
-        .map(|entries| {
-            entries
-                .filter_map(|e| e.ok().map(|e| e.path()))
-                .filter(|p| p.file_stem().and_then(|s| s.to_str()).is_some_and(|s| s.starts_with(&format!("{FILE_STEM}_r")) && s != format!("{FILE_STEM}_{FILE_INFIX}")) && p.extension().is_some_and(|e| e == stem))
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
-    out.sort();
-    out
-}
-
 pub fn level() -> LevelFilter {
     std::env::var(LEVEL_VAR).ok().and_then(|v| v.trim().parse::<LevelFilter>().ok()).unwrap_or(DEFAULT_LEVEL)
 }
@@ -109,6 +96,7 @@ pub fn build() -> Result<LoggerHandle, String> {
         .panic_if_error_channel_is_broken(false);
     logger.start().map_err(|e| e.to_string())
 }
+
 fn spec(level: LevelFilter) -> flexi_logger::LogSpecification {
     match level {
         LevelFilter::Off => flexi_logger::LogSpecification::off(),
@@ -122,14 +110,6 @@ fn spec(level: LevelFilter) -> flexi_logger::LogSpecification {
 
 fn file_spec() -> FileSpec {
     FileSpec::default().directory(log_dir()).basename(FILE_STEM).suppress_timestamp().suffix("log")
-}
-
-pub fn android_init() {
-    if let Ok(handle) = build() {
-        let slot = HANDLE.get_or_init(|| Mutex::new(None));
-        let mut guard = slot.lock().unwrap_or_else(|e| e.into_inner());
-        drop(guard.replace(handle));
-    }
 }
 
 pub fn path() -> PathBuf {
