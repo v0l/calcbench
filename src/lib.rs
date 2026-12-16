@@ -4,5 +4,7 @@ pub mod constants;
 pub mod engine;
 pub mod expr;
 pub mod formula;
+pub mod log;
 pub mod quantities;
+pub mod settings;
 pub mod tables;

@@ -14,9 +14,12 @@ name = "calcbench"
 path = "src/main.rs"
 
 [dependencies]
+directories = "6"
 egui = "0.37"
 egui_bench = "0.9.4"
 fend-core = "1"
+flexi_logger = { version = "0.32.1", default-features = false, features = ["async", "buffer_writer"] }
+log = "0.4"
 serde = { version = "1", features = ["derive"] }
 toml = "1"
 
@@ -27,7 +30,6 @@ eframe = { version = "0.37", default-features = false, features = ["default_font
 eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow", "android-native-activity"] }
 android-activity = { version = "0.6", features = ["native-activity"] }
 android_logger = "0.14"
-log = "0.4"
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"

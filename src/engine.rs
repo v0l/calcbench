@@ -317,6 +317,7 @@ pub fn fmt_number(v: f64) -> String {
 
 pub struct Calc {
     ctx: Context,
+    digits: usize,
 }
 
 impl Default for Calc {
@@ -329,6 +330,26 @@ impl Calc {
     pub fn new() -> Self {
         let mut ctx = Context::new();
         ctx.disable_rng();
+        Self::with_context(ctx)
+    }
+
+    pub fn with_digits(digits: usize) -> Self {
+        let digits = digits.clamp(0, usize::MAX);
+        let mut calc = Self::new();
+        calc.digits = digits;
+        calc
+    }
+
+    pub fn from_store() -> Self {
+        let settings = crate::settings::load();
+        Self::with_digits(settings.precision as usize)
+    }
+
+    pub fn digits(&self) -> usize {
+        self.digits
+    }
+
+    fn with_context(mut ctx: Context) -> Self {
         let prefixed = Attr::AllowShortPrefix;
         for (name, def, attr) in [
             ("Ω", "ohm", &prefixed),
@@ -375,7 +396,7 @@ impl Calc {
         ] {
             ctx.define_custom_unit_v1(name, name, def, attr);
         }
-        Self { ctx }
+        Self { ctx, digits: 10 }
     }
 
     fn raw(&mut self, src: &str) -> Result<String, String> {
@@ -384,7 +405,7 @@ impl Calc {
     }
 
     fn number(&mut self, src: &str) -> Result<f64, String> {
-        let out = self.raw(&format!("({src}) to 17 sf"))?;
+        let out = self.raw(&format!("({src}) to {} sf", self.digits + 7))?;
         parse_leading_number(&out).ok_or_else(|| format!("not a number: {out}"))
     }
 
@@ -400,7 +421,7 @@ impl Calc {
             return Ok(v);
         }
         let expr = if unit.trim().is_empty() { format!("({left})") } else { format!("(({left}) to {unit})") };
-        let out = self.raw(&format!("{expr} to 17 sf"))?;
+        let out = self.raw(&format!("{expr} to {} sf", self.digits + 7))?;
         parse_leading_number(&out).ok_or_else(|| format!("not a number: {out}"))
     }
 
@@ -446,6 +467,7 @@ impl Calc {
             Err(e) => Err(e),
         }
     }
+
 
     fn log_path(&mut self, left_tokens: &[Token], left: &str, target: Option<&str>) -> Result<Option<String>, String> {
         let source = log_value(left_tokens);
@@ -521,9 +543,13 @@ impl Calc {
     }
 
     pub fn clear(&mut self) {
-        *self = Self::new();
+        let digits = self.digits;
+        *self = Self::with_digits(digits);
     }
 }
+
+pub const PRECISION_CHOICES: &[u32] = &[3, 4, 5, 6, 7, 8, 9, 10, 12, 15];
+pub const MAX_PRECISION: u32 = 17;
 
 fn log_value(tokens: &[Token]) -> Option<(&'static LogUnit, f64)> {
     let mut idx = 0;
