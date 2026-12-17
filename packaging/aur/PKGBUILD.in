@@ -1,0 +1,29 @@
+pkgname=calcbench-bin
+pkgver=@PKGVER@
+pkgrel=1
+pkgdesc='Offline units, constants, formulas and a calculator for builders'
+arch=('x86_64' 'aarch64')
+url='https://github.com/v0l/calcbench'
+license=('GPL-3.0-only')
+depends=(glibc gcc-libs hicolor-icon-theme)
+provides=('calcbench')
+conflicts=('calcbench')
+options=('!debug')
+_asset=calcbench-v$pkgver
+_raw=https://raw.githubusercontent.com/v0l/calcbench/v$pkgver
+source=("calcbench.desktop::$_raw/packaging/linux/calcbench.desktop"
+        "calcbench.png::$_raw/assets/icon-512.png")
+sha256sums=('SKIP' 'SKIP')
+source_x86_64=("$_asset-x86_64-unknown-linux-gnu.tar.gz::https://github.com/v0l/calcbench/releases/download/v$pkgver/$_asset-x86_64-unknown-linux-gnu.tar.gz")
+source_aarch64=("$_asset-aarch64-unknown-linux-gnu.tar.gz::https://github.com/v0l/calcbench/releases/download/v$pkgver/$_asset-aarch64-unknown-linux-gnu.tar.gz")
+sha256sums_x86_64=('@SHA256_X86_64@')
+sha256sums_aarch64=('@SHA256_AARCH64@')
+
+package() {
+    install -Dm755 "$srcdir/$_asset-$CARCH-unknown-linux-gnu/calcbench" "$pkgdir/usr/bin/calcbench"
+    install -Dm644 "$srcdir/$_asset-$CARCH-unknown-linux-gnu/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 "$srcdir/$_asset-$CARCH-unknown-linux-gnu/README.md" "$pkgdir/usr/share/doc/calcbench/README.md"
+    install -Dm644 "$srcdir/$_asset-$CARCH-unknown-linux-gnu/skills/calcbench/SKILL.md" "$pkgdir/usr/share/doc/calcbench/SKILL.md"
+    install -Dm644 "$srcdir/calcbench.desktop" "$pkgdir/usr/share/applications/calcbench.desktop"
+    install -Dm644 "$srcdir/calcbench.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/calcbench.png"
+}
