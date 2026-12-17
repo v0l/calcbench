@@ -1,10 +1,12 @@
-use flexi_logger::{Cleanup, Criterion, Duplicate, ErrorChannel, FileSpec, Logger, LoggerHandle, Naming, WriteMode};
+use flexi_logger::{Age, Cleanup, Criterion, Duplicate, ErrorChannel, FileSpec, Logger, LoggerHandle, Naming, WriteMode};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 pub use log::LevelFilter;
 
-const ROTATE_AFTER_BYTES: u64 = 1_048_576;
+pub const MEASURED_BYTES_PER_FAILURE: u64 = 351;
+pub const LONGEST_MEASURED_RUN_FAILURES: u64 = 200;
+pub const RETENTION_DAYS: u32 = 7;
 const DEFAULT_LEVEL: LevelFilter = LevelFilter::Info;
 const LEVEL_VAR: &str = "CALCBENCH_LOG";
 
@@ -85,7 +87,7 @@ pub fn build() -> Result<LoggerHandle, String> {
         .log_to_file(file_spec())
         .append()
         .rotate(
-            Criterion::Size(ROTATE_AFTER_BYTES),
+            Criterion::AgeOrSize(Age::Day, rotate_after_bytes(&log_dir())),
             Naming::Timestamps,
             Cleanup::KeepLogFiles(crate::settings::load().keep_files as usize),
         )
@@ -95,6 +97,23 @@ pub fn build() -> Result<LoggerHandle, String> {
         .error_channel(ErrorChannel::DevNull)
         .panic_if_error_channel_is_broken(false);
     logger.start().map_err(|e| e.to_string())
+}
+
+#[cfg(unix)]
+fn block_size(dir: &Path) -> u64 {
+    use std::os::unix::fs::MetadataExt;
+    let _ = std::fs::create_dir_all(dir);
+    std::fs::metadata(dir).map(|m| m.blksize()).unwrap_or(4096).max(512)
+}
+
+#[cfg(not(unix))]
+fn block_size(_dir: &Path) -> u64 {
+    4096
+}
+
+pub fn rotate_after_bytes(dir: &Path) -> u64 {
+    let block = block_size(dir);
+    (MEASURED_BYTES_PER_FAILURE * LONGEST_MEASURED_RUN_FAILURES).div_ceil(block) * block
 }
 
 fn spec(level: LevelFilter) -> flexi_logger::LogSpecification {

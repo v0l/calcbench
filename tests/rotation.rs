@@ -38,13 +38,33 @@ fn the_session_stays_within_the_measured_band() {
     for _ in 0..SESSION_LINES {
         let _ = run(&dir, &["1", "m", "+", "1", "s"]);
     }
-    let bytes = log_text(&dir).len();
+    let bytes: usize = std::fs::read_dir(dir.join("log"))
+        .unwrap()
+        .flatten()
+        .map(|e| std::fs::read_to_string(e.path()).map(|t| t.len()).unwrap_or(0))
+        .sum();
     let _ = std::fs::remove_dir_all(&dir);
     let per_run = bytes / SESSION_LINES;
     assert!(
         (MEASURED_PER_RUN..=MEASURED_PER_RUN + MEASURED_PER_RUN / 3).contains(&per_run),
         "{SESSION_LINES} failures wrote {per_run} bytes per run, the recorded run wrote {MEASURED_PER_RUN}"
     );
+}
+
+#[test]
+fn rotation_size_is_the_longest_measured_run_in_whole_blocks() {
+    let dir = sandbox("rotsize");
+    let bytes = calcbench::log::rotate_after_bytes(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    let longest = calcbench::log::MEASURED_BYTES_PER_FAILURE * calcbench::log::LONGEST_MEASURED_RUN_FAILURES;
+    assert_eq!(calcbench::log::MEASURED_BYTES_PER_FAILURE as usize, MEASURED_PER_RUN);
+    assert_eq!(calcbench::log::LONGEST_MEASURED_RUN_FAILURES as usize, SESSION_LINES);
+    assert!(bytes >= longest && bytes < longest + 65536, "{bytes}");
+}
+
+#[test]
+fn default_kept_files_follow_the_retention_window() {
+    assert_eq!(calcbench::settings::Settings::default().keep_files, calcbench::log::RETENTION_DAYS);
 }
 
 const SESSION_LINES: usize = 200;

@@ -50,7 +50,7 @@ pub struct Settings {
 }
 
 fn default_keep_files() -> u32 {
-    3
+    crate::log::RETENTION_DAYS
 }
 
 impl Default for Settings {

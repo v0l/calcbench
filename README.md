@@ -21,6 +21,8 @@ The `log` facade with [flexi_logger](https://crates.io/crates/flexi_logger) as t
 | fern 0.7.1 | MIT OR Apache-2.0, 2024-12-15 | Everywhere, no dependencies | No rotation and no file size limit, so a kept count would have to be written here |
 | log4rs 1.4.0 | Apache-2.0, 2025-09-05 | Everywhere, config and appender machinery | Rotation and cleanup live behind a config file, more machinery than a desktop app needs |
 
+The log rotates daily or at the size of the longest measured run (200 failed conversions at 351 bytes each, rounded up to the filesystem block size read at run time). The kept file count is the `keep_files` setting, default 7 for a seven day retention window.
+
 ```sh
 calcbench log path
 calcbench log tail 50
