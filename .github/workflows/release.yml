@@ -70,6 +70,8 @@ jobs:
             sha256sum "$name.zip" > "$name.zip.sha256"
           else
             cp "../target/${{ matrix.target }}/release/calcbench" "$name/"
+            cp ../packaging/linux/calcbench.desktop "$name/"
+            cp ../assets/icon-512.png "$name/calcbench.png"
             tar czf "$name.tar.gz" "$name"
             shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
           fi
