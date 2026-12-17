@@ -1,4 +1,7 @@
-use crate::{constants, engine::Calc, formula, tables};
+use crate::log::{LevelFilter, export, flush, init, install_crash_hook, level_filter, path, set_level, startup, tail};
+use crate::{constants, engine::Calc, formula, settings, tables};
+use log::{debug, warn};
+use std::path::PathBuf;
 
 pub const HELP: &str = "calcbench: units, constants and formulas
 
@@ -20,14 +23,46 @@ usage:
   calcbench bits <and|or|xor|shl|shr|not> <a> [b] [bits]
   calcbench stats <numbers...>        mean, median and deviations
 
-options: --json for machine output on formula and const";
+  calcbench log path                  where the log file is
+  calcbench log tail [lines]          the last lines of the log
+  calcbench log level [filter]        show or set the log level (CALCBENCH_LOG)
+  calcbench log export <file>         copy the log somewhere else
+
+  calcbench config get <key>          one setting
+  calcbench config set <key> <value>  change a setting in the store
+  calcbench config list               every setting with its value
+  calcbench config export [file]      write the settings as toml
+  calcbench config import <file>      read settings from a toml file and store them
+
+settings: units_system (metric, imperial, mixed), precision (2 to 17 significant digits)
+options: --json for machine output on formula, const, log and config";
 
 pub fn run(args: &[String]) -> Result<String, String> {
     let json = args.iter().any(|a| a == "--json");
     let args: Vec<String> = args.iter().filter(|a| *a != "--json").cloned().collect();
-    let Some(first) = args.first() else { return Ok(HELP.to_string()) };
-    let rest = &args[1..];
-    match first.as_str() {
+    if args.is_empty() {
+        return Err("usage: calcbench \"60 mph to m/s\" or `calcbench calc 60 mph to m/s`".into());
+    }
+    let first = &args[0];
+    if is_known(first) {
+        return command(first, &args[1..], json);
+    }
+    let text = args.join(" ");
+    let mut calc = Calc::from_store();
+    match calc.eval(&text) {
+        Ok(out) => {
+            debug!("evaluated {text} as {out}");
+            Ok(out)
+        }
+        Err(e) => {
+            warn!("failed evaluation {text}: {e}");
+            Err(e)
+        }
+    }
+}
+
+fn command(first: &str, rest: &[String], json: bool) -> Result<String, String> {
+    match first {
         "-h" | "--help" | "help" => Ok(HELP.to_string()),
         "-V" | "--version" | "version" => Ok(format!("calcbench {}", env!("CARGO_PKG_VERSION"))),
         "calc" => calc(&rest.join(" ")),
@@ -41,7 +76,129 @@ pub fn run(args: &[String]) -> Result<String, String> {
         "float" => float(rest),
         "bits" | "bit" => bits(rest),
         "stats" => stats(rest),
-        _ => calc(&args.join(" ")),
+        "log" => log_command(rest, json),
+        "config" | "settings" | "setting" => config_command(rest, json),
+        other => Err(format!("{other}: not a calcbench command\n\n{}", usage())),
+    }
+}
+
+const SUBCOMMANDS: &[&str] = &["calc", "formula", "eseries", "divider", "colour", "cap", "base", "float", "bits", "stats"];
+
+fn is_subcommand(word: &str) -> bool {
+    SUBCOMMANDS.contains(&word)
+}
+
+const KNOWN: &[&str] = &["-h", "--help", "help", "-V", "--version", "version", "formulas", "const", "constant", "constants", "color", "capacitor", "bases", "bit", "log", "config", "settings", "setting"];
+
+fn is_known(word: &str) -> bool {
+    is_subcommand(word) || KNOWN.contains(&word)
+}
+
+pub fn start() {
+    if let Err(e) = init() {
+        eprintln!("calcbench: logging unavailable: {e}");
+    }
+    install_crash_hook();
+    startup();
+}
+
+fn usage() -> &'static str {
+    HELP
+}
+
+fn log_command(args: &[String], json: bool) -> Result<String, String> {
+    let Some(first) = args.first().map(|s| s.as_str()) else {
+        return Err("usage: log path|tail [lines]|level [filter]|export <file>".into());
+    };
+    match first {
+        "path" => {
+            let text = path().display().to_string();
+            Ok(if json { format!("{{\"path\":{}}}", quote(&text)) } else { text })
+        }
+        "tail" => {
+            flush();
+            let lines: usize = args.get(1).map(|s| s.parse().map_err(|_| format!("lines is a whole number, not {s}"))).transpose()?.unwrap_or(20);
+            let text = tail(lines);
+            Ok(if json { format!("{{\"lines\":{lines},\"text\":{}}}", quote(&text)) } else { text })
+        }
+        "level" => match args.get(1) {
+            Some(name) => {
+                let filter = parse_level(name)?;
+                set_level(filter);
+                Ok(format!("log level is {filter}"))
+            }
+            None => {
+                let current = level_filter();
+                Ok(if json {
+                    format!("{{\"level\":{}}}", quote(&current.to_string().to_lowercase()))
+                } else {
+                    format!("log level is {}", current.to_string().to_lowercase())
+                })
+            }
+        },
+        "export" => {
+            let to = args.get(1).ok_or("usage: log export <file>")?;
+            export(&PathBuf::from(to))
+        }
+        other => Err(format!("{other}: not a log command, try log path, tail, level or export")),
+    }
+}
+
+fn parse_level(name: &str) -> Result<LevelFilter, String> {
+    match name.trim().to_lowercase().as_str() {
+        "off" => Ok(LevelFilter::Off),
+        "error" => Ok(LevelFilter::Error),
+        "warn" | "warning" => Ok(LevelFilter::Warn),
+        "info" => Ok(LevelFilter::Info),
+        "debug" => Ok(LevelFilter::Debug),
+        "trace" => Ok(LevelFilter::Trace),
+        other => Err(format!("log level is off, error, warn, info, debug or trace, not {other}")),
+    }
+}
+
+fn config_command(args: &[String], json: bool) -> Result<String, String> {
+    let Some(first) = args.first().map(|s| s.as_str()) else {
+        return Err("usage: config get|set|list|export|import".into());
+    };
+    match first {
+        "get" => {
+            let key = args.get(1).ok_or("usage: config get <key>")?;
+            let settings = settings::load();
+            settings.get(key)
+        }
+        "set" => {
+            let key = args.get(1).ok_or("usage: config set <key> <value>")?;
+            let value = args.get(2).ok_or_else(|| format!("config set {key} needs a value"))?;
+            let mut current = settings::load();
+            current.set(key, value)?;
+            settings::save(&current)?;
+            Ok(format!("{key} = {}", current.get(key)?))
+        }
+        "list" => {
+            let current = settings::load();
+            let keys = settings::Settings::keys();
+            let rows: Vec<(String, String)> = keys
+                .iter()
+                .map(|k| current.get(k).map(|v| (k.clone(), v)))
+                .collect::<Result<_, String>>()?;
+            if json {
+                let text: Vec<String> = rows.iter().map(|(k, v)| format!("{{\"key\":{},\"value\":{}}}", quote(k), quote(v))).collect();
+                Ok(format!("[{}]", text.join(",")))
+            } else {
+                Ok(rows.iter().map(|(k, v)| format!("{k} = {v}")).collect::<Vec<_>>().join("\n"))
+            }
+        }
+        "export" => {
+            let to = args.get(1).map(PathBuf::from).unwrap_or_else(settings::store_path);
+            let source = settings::store_path();
+            settings::export(&source, &to)
+        }
+        "import" => {
+            let from = args.get(1).ok_or("usage: config import <file>")?;
+            let current = settings::import(&PathBuf::from(from))?;
+            Ok(format!("imported: units_system {}, precision {}, keep_files {}", current.units_system, current.precision, current.keep_files))
+        }
+        other => Err(format!("{other}: not a config command, try get, set, list, export or import")),
     }
 }
 
@@ -105,8 +262,18 @@ fn formulas(args: &[String], json: bool) -> Result<String, String> {
     if inputs.is_empty() {
         return Ok(describe(f, json));
     }
-    let mut calc = Calc::new();
-    let s = formula::solve_with_units(&mut calc, f, &inputs)?;
+    let mut calc = Calc::from_store();
+    let digits = calc.digits();
+    let inputs_given: Vec<String> = inputs.iter().map(|(k, v)| format!("{k}={v}")).collect();
+    let s = match formula::solve_with_units(&mut calc, f, &inputs) {
+        Err(e) => {
+            warn!("formula {} with {} failed: {e}", f.id, inputs_given.join(" "));
+            return Err(e);
+        }
+        Ok(s) => s,
+    };
+    let text = s.engineering(digits);
+    debug!("formula {} solved for {}: {}", f.id, s.symbol, text);
     if json {
         Ok(format!(
             "{{\"formula\":{},\"solved\":{},\"name\":{},\"value\":{},\"unit\":{},\"text\":{}}}",
@@ -115,10 +282,10 @@ fn formulas(args: &[String], json: bool) -> Result<String, String> {
             quote(&s.name),
             s.value,
             quote(&s.unit),
-            quote(&s.engineering())
+            quote(&text)
         ))
     } else {
-        Ok(format!("{} = {}  ({})", s.symbol, s.engineering(), s.name))
+        Ok(format!("{} = {}  ({})", s.symbol, text, s.name))
     }
 }
 
@@ -221,8 +388,8 @@ fn divider(args: &[String]) -> Result<String, String> {
         .map(|p| {
             format!(
                 "R1 {} R2 {} ratio {:.5} ({:+.3}%)",
-                crate::formula::engineering(p.r1, "ohm"),
-                crate::formula::engineering(p.r2, "ohm"),
+                crate::formula::engineering(p.r1, "ohm", 10),
+                crate::formula::engineering(p.r2, "ohm", 10),
                 p.ratio,
                 p.error * 100.0
             )
@@ -237,7 +404,7 @@ fn colour(args: &[String]) -> Result<String, String> {
         let names: Vec<String> = args.iter().map(|a| a.to_lowercase()).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
         let (ohms, tol) = tables::colour_value(&refs)?;
-        return Ok(format!("{} {}%", crate::formula::engineering(ohms, "ohm"), crate::engine::fmt_sig(tol, 3)));
+        return Ok(format!("{} {}%", crate::formula::engineering(ohms, "ohm", 10), crate::engine::fmt_sig(tol, 3)));
     }
     let ohms = match first.parse::<f64>() {
         Ok(v) => v,
@@ -253,7 +420,7 @@ fn cap(args: &[String]) -> Result<String, String> {
     let plain = first.len() == 3 && first.chars().all(|c| c.is_ascii_digit()) || (first.len() <= 5 && first.chars().any(|c| matches!(c, 'p' | 'n' | 'u')) && !first.to_lowercase().ends_with('f'));
     if plain {
         let f = tables::capacitor_code(first)?;
-        return Ok(crate::formula::engineering(f, "F"));
+        return Ok(crate::formula::engineering(f, "F", 10));
     }
     let f = Calc::new().value_in(&args.join(" "), "F")?;
     tables::capacitor_to_code(f)

@@ -90,8 +90,8 @@ pub struct Solution {
 }
 
 impl Solution {
-    pub fn engineering(&self) -> String {
-        engineering(self.value, &self.unit)
+    pub fn engineering(&self, digits: usize) -> String {
+        engineering(self.value, &self.unit, digits)
     }
 }
 
@@ -99,16 +99,16 @@ const PREFIXABLE: &[&str] = &[
     "V", "A", "ohm", "F", "H", "Hz", "W", "s", "m", "J", "N", "Pa", "C", "T", "S", "g", "bit", "Wb", "Wh", "B", "m^3", "W/m", "J/kg", "ohm m",
 ];
 
-pub fn engineering(value: f64, unit: &str) -> String {
+pub fn engineering(value: f64, unit: &str, digits: usize) -> String {
     use crate::engine::fmt_sig;
     if value == 0.0 || !value.is_finite() || !PREFIXABLE.contains(&unit) {
-        return if unit.is_empty() { fmt_sig(value, 10) } else { format!("{} {unit}", fmt_sig(value, 10)) };
+        return if unit.is_empty() { fmt_sig(value, digits) } else { format!("{} {unit}", fmt_sig(value, digits)) };
     }
     let table = [(-15, "f"), (-12, "p"), (-9, "n"), (-6, "u"), (-3, "m"), (0, ""), (3, "k"), (6, "M"), (9, "G"), (12, "T")];
     let exp = (value.abs().log10() / 3.0).floor() as i32 * 3;
     let (e, p) = table.iter().find(|(e, _)| *e == exp.clamp(-15, 12)).copied().unwrap_or((0, ""));
     let scaled = value / 10f64.powi(e);
-    format!("{} {p}{unit}", fmt_sig(scaled, 10))
+    format!("{} {p}{unit}", fmt_sig(scaled, digits))
 }
 
 struct Compiled {

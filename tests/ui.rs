@@ -163,8 +163,24 @@ fn tools_tab_shows_bases_and_codes() {
 }
 
 #[test]
+fn settings_tab_reads_and_saves_the_store() {
+    let dir = std::env::temp_dir().join(format!("calcbench-ui-settings-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    unsafe { std::env::set_var("CALCBENCH_DATA", &dir) };
+    let mut s = Screen::new(Tab::Settings, 900.0);
+    s.app.tab = Tab::Settings;
+    s.settle();
+    let t = s.text();
+    assert!(t.to_lowercase().contains("units system"), "{t}");
+    assert!(t.to_lowercase().contains("precision"), "{t}");
+    assert!(t.to_lowercase().contains("log files kept"), "{t}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn narrow_phone_width_has_no_horizontal_overflow() {
-    for tab in [Tab::Convert, Tab::Constants, Tab::Formulas, Tab::Calculator, Tab::Plot, Tab::Tools] {
+    for tab in [Tab::Convert, Tab::Constants, Tab::Formulas, Tab::Calculator, Tab::Plot, Tab::Tools, Tab::Settings] {
         let s = Screen::new(tab, 360.0);
         assert!(s.right <= 361.0, "{tab:?} reaches {} with {:?}", s.right, s.widest);
     }

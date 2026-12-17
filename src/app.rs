@@ -1,5 +1,8 @@
 use crate::engine::{Calc, fmt_number, fmt_sig};
-use crate::{constants, formula, quantities, tables};
+use crate::log::level_filter;
+use log::info;
+use crate::settings::Settings;
+use crate::{constants, formula, quantities, settings, tables};
 use egui::{Align, Layout, Pos2, Rect, Stroke, Ui, Vec2};
 use egui_bench::prelude::*;
 use std::collections::HashMap;
@@ -12,6 +15,7 @@ pub enum Tab {
     Calculator,
     Plot,
     Tools,
+    Settings,
 }
 
 pub const TABS: &[(Tab, &str)] = &[
@@ -21,6 +25,7 @@ pub const TABS: &[(Tab, &str)] = &[
     (Tab::Calculator, "calculator"),
     (Tab::Plot, "plot"),
     (Tab::Tools, "tools"),
+    (Tab::Settings, "settings"),
 ];
 
 const SHOWN: usize = 60;
@@ -68,6 +73,7 @@ pub struct App {
     pub divider_ratio: String,
     pub colour_input: String,
     pub cap_input: String,
+    pub settings: settings::Settings,
     pub status: Option<(String, bool)>,
 }
 
@@ -77,7 +83,7 @@ impl App {
         let mut app = App {
             installed: false,
             tab: Tab::Convert,
-            calc: Calc::new(),
+            calc: Calc::from_store(),
             quantity: 0,
             amount: "1".into(),
             from: 0,
@@ -107,6 +113,7 @@ impl App {
             divider_ratio: "0.66".into(),
             colour_input: "470".into(),
             cap_input: "104".into(),
+            settings: settings::load(),
             status: None,
         };
         app.quantity = quantities::QUANTITIES.iter().position(|q| q.name == "length").unwrap_or(0);
@@ -194,6 +201,7 @@ impl App {
                         Tab::Calculator => self.calculator(ui),
                         Tab::Plot => self.plot(ui),
                         Tab::Tools => self.tools(ui),
+                        Tab::Settings => self.settings(ui),
                     }
                 });
             });
@@ -567,7 +575,7 @@ impl App {
                 field(ui, &mut self.series_value, "4800");
             });
             match self.calc.value_in(&self.series_value, "").ok().and_then(|v| tables::nearest(self.series, v).map(|n| (v, n))) {
-                Some((v, n)) => reading(ui, "nearest", format!("{} ({:+.2}%)", formula::engineering(n, "ohm"), (n / v - 1.0) * 100.0)),
+                Some((v, n)) => reading(ui, "nearest", format!("{} ({:+.2}%)", formula::engineering(n, "ohm", 10), (n / v - 1.0) * 100.0)),
                 None => status(ui, false, "enter a positive number"),
             }
             row(ui, "divider ratio", |ui| {
@@ -579,7 +587,7 @@ impl App {
                         reading(
                             ui,
                             "r1 / r2",
-                            format!("{} / {}  {:.4} ({:+.2}%)", formula::engineering(p.r1, "ohm"), formula::engineering(p.r2, "ohm"), p.ratio, p.error * 100.0),
+                            format!("{} / {}  {:.4} ({:+.2}%)", formula::engineering(p.r1, "ohm", 10), formula::engineering(p.r2, "ohm", 10), p.ratio, p.error * 100.0),
                         );
                     }
                 }
@@ -607,12 +615,81 @@ impl App {
                 field(ui, &mut self.cap_input, "104");
             });
             match tables::capacitor_code(&self.cap_input) {
-                Ok(f) => reading(ui, "capacitance", formula::engineering(f, "F")),
+                Ok(f) => reading(ui, "capacitance", formula::engineering(f, "F", 10)),
                 Err(e) => status(ui, false, &e),
             }
         });
     }
+
+    fn settings(&mut self, ui: &mut Ui) {
+        let mut saved = false;
+        let mut fault: Option<String> = None;
+        section(ui, "window settings", "the store, not a config file", |ui| {
+            row(ui, "units system", |ui| {
+                if choice(ui, "units system", &mut self.settings.units_system, SYSTEMS.iter().map(|s| (*s, s.to_string()))) {
+                    saved = true;
+                }
+            });
+            row(ui, "precision", |ui| {
+                if choice(
+                    ui,
+                    "precision",
+                    &mut self.settings.precision,
+                    Settings::precisions().iter().map(|d| (*d, format!("{d} significant digits"))),
+                ) {
+                    saved = true;
+                }
+            });
+            row(ui, "log files kept", |ui| {
+                if choice(
+                    ui,
+                    "keep files",
+                    &mut self.settings.keep_files,
+                    (settings::MIN_KEEP_FILES..=settings::MAX_KEEP_FILES).map(|n| (n, format!("{n} rotated files"))),
+                ) {
+                    saved = true;
+                }
+            });
+            if fault.is_none() && saved {
+                match settings::save(&self.settings) {
+                    Ok(()) => {
+                        self.calc = Calc::with_digits(self.settings.precision as usize);
+                        info!("settings saved: units_system {}, precision {}, keep_files {}", self.settings.units_system, self.settings.precision, self.settings.keep_files);
+                    }
+                    Err(e) => fault = Some(e),
+                }
+            }
+        });
+        section(ui, "log", "every failed conversion and formula error", |ui| {
+            reading(ui, "file", settings_log_path());
+            reading(ui, "level", level_filter().to_string().to_lowercase());
+            ui.horizontal_wrapped(|ui| {
+                if ui.add(Key::new("copy log path").outline(VALUE)).clicked() {
+                    ui.ctx().copy_text(settings_log_path());
+                    self.status = Some(("copied the log path".into(), false));
+                }
+                if ui.add(Key::new("open log level").outline(VALUE)).clicked() {
+                    let next = match level_filter() {
+                        log::LevelFilter::Info => log::LevelFilter::Debug,
+                        log::LevelFilter::Debug => log::LevelFilter::Info,
+                        other => other,
+                    };
+                    crate::log::set_level(next);
+                    self.status = Some((format!("log level is {}", next.to_string().to_lowercase()), false));
+                }
+            });
+        });
+        if let Some(e) = fault {
+            status(ui, false, &e);
+        }
+    }
 }
+
+fn settings_log_path() -> String {
+    crate::log::path().display().to_string()
+}
+
+const SYSTEMS: &[settings::UnitSystem] = &[settings::UnitSystem::Metric, settings::UnitSystem::Imperial, settings::UnitSystem::Mixed];
 
 fn band_tint(name: &str) -> egui::Color32 {
     match name {
@@ -644,9 +721,10 @@ fn copy_card(ui: &mut Ui, calc: &mut Calc, f: &formula::Formula, card: &mut Card
         Line::new().note(hint_text).size(10.5).show(ui);
     }
     let given: Vec<(String, String)> = card.inputs.iter().filter(|(_, t)| !t.trim().is_empty()).map(|(k, t)| (k.clone(), t.clone())).collect();
+    let digits = calc.digits();
     match formula::solve_with_units(calc, f, &given) {
         Ok(s) => {
-            let text = s.engineering();
+            let text = s.engineering(digits);
             let (n, u) = text.split_once(' ').unwrap_or((&text, ""));
             hero(ui, &format!("{} ({})", s.symbol, s.name), n, u, TRACE);
             if ui.add(Key::new("copy result").outline(VALUE)).clicked() {

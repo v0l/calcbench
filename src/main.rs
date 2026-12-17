@@ -1,11 +1,14 @@
+use log::error;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
+    calcbench::cli::start();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
         return match gui() {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
+                error!("window failed to start: {e}");
                 eprintln!("calcbench: {e}");
                 ExitCode::FAILURE
             }
