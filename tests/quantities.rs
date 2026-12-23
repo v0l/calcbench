@@ -22,7 +22,10 @@ fn every_unit_of_a_quantity_converts_to_its_first_unit() {
 #[test]
 fn log_units_convert_inside_their_quantity() {
     let mut calc = Calc::new();
-    for q in QUANTITIES.iter().filter(|q| q.units.iter().any(|u| is_log(u))) {
+    for q in QUANTITIES
+        .iter()
+        .filter(|q| q.units.iter().any(|u| is_log(u)))
+    {
         for u in q.units {
             for v in q.units {
                 if q.name == "gain" {
@@ -39,10 +42,41 @@ fn log_units_convert_inside_their_quantity() {
 fn quantities_cover_the_requested_list() {
     let names: Vec<_> = QUANTITIES.iter().map(|q| q.name).collect();
     for want in [
-        "length", "area", "volume", "mass", "time", "speed", "acceleration", "force", "pressure", "energy", "power", "temperature", "angle",
-        "frequency", "data size", "data rate", "current", "voltage", "resistance", "capacitance", "inductance", "charge", "magnetic flux",
-        "magnetic field", "luminous flux", "radiation dose", "torque", "flow", "density", "dynamic viscosity", "fuel economy", "molarity", "mass concentration",
-        "power level", "voltage level",
+        "length",
+        "area",
+        "volume",
+        "mass",
+        "time",
+        "speed",
+        "acceleration",
+        "force",
+        "pressure",
+        "energy",
+        "power",
+        "temperature",
+        "angle",
+        "frequency",
+        "data size",
+        "data rate",
+        "current",
+        "voltage",
+        "resistance",
+        "capacitance",
+        "inductance",
+        "charge",
+        "magnetic flux",
+        "magnetic field",
+        "luminous flux",
+        "radiation dose",
+        "torque",
+        "flow",
+        "density",
+        "dynamic viscosity",
+        "fuel economy",
+        "molarity",
+        "mass concentration",
+        "power level",
+        "voltage level",
     ] {
         assert!(names.contains(&want), "{want}");
     }

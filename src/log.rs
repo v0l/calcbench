@@ -1,4 +1,7 @@
-use flexi_logger::{Age, Cleanup, Criterion, Duplicate, ErrorChannel, FileSpec, Logger, LoggerHandle, Naming, WriteMode};
+use flexi_logger::{
+    Age, Cleanup, Criterion, Duplicate, ErrorChannel, FileSpec, Logger, LoggerHandle, Naming,
+    WriteMode,
+};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
@@ -34,14 +37,21 @@ pub fn log_path() -> PathBuf {
 }
 
 pub fn level() -> LevelFilter {
-    std::env::var(LEVEL_VAR).ok().and_then(|v| v.trim().parse::<LevelFilter>().ok()).unwrap_or(DEFAULT_LEVEL)
+    std::env::var(LEVEL_VAR)
+        .ok()
+        .and_then(|v| v.trim().parse::<LevelFilter>().ok())
+        .unwrap_or(DEFAULT_LEVEL)
 }
 
 pub fn level_filter() -> LevelFilter {
     level()
 }
 
-fn format(write: &mut dyn std::io::Write, now: &mut flexi_logger::DeferredNow, record: &log::Record) -> std::io::Result<()> {
+fn format(
+    write: &mut dyn std::io::Write,
+    now: &mut flexi_logger::DeferredNow,
+    record: &log::Record,
+) -> std::io::Result<()> {
     let message = redact(&format!("{}", record.args()));
     write!(
         write,
@@ -64,7 +74,18 @@ fn redact(text: &str) -> String {
         };
         let secret = matches!(
             name.to_lowercase().as_str(),
-            "token" | "secret" | "password" | "passwd" | "key" | "api_key" | "apikey" | "credential" | "credentials" | "authorization" | "bearer" | "private_key"
+            "token"
+                | "secret"
+                | "password"
+                | "passwd"
+                | "key"
+                | "api_key"
+                | "apikey"
+                | "credential"
+                | "credentials"
+                | "authorization"
+                | "bearer"
+                | "private_key"
         );
         out.push_str(name);
         out.push('=');
@@ -103,7 +124,10 @@ pub fn build() -> Result<LoggerHandle, String> {
 fn block_size(dir: &Path) -> u64 {
     use std::os::unix::fs::MetadataExt;
     let _ = std::fs::create_dir_all(dir);
-    std::fs::metadata(dir).map(|m| m.blksize()).unwrap_or(4096).max(512)
+    std::fs::metadata(dir)
+        .map(|m| m.blksize())
+        .unwrap_or(4096)
+        .max(512)
 }
 
 #[cfg(not(unix))]
@@ -128,7 +152,11 @@ fn spec(level: LevelFilter) -> flexi_logger::LogSpecification {
 }
 
 fn file_spec() -> FileSpec {
-    FileSpec::default().directory(log_dir()).basename(FILE_STEM).suppress_timestamp().suffix("log")
+    FileSpec::default()
+        .directory(log_dir())
+        .basename(FILE_STEM)
+        .suppress_timestamp()
+        .suffix("log")
 }
 
 pub fn path() -> PathBuf {
@@ -147,7 +175,10 @@ pub fn tail(lines: usize) -> String {
     let Ok(text) = std::fs::read_to_string(&path) else {
         return format!("no log yet at {}", path.display());
     };
-    let keep: Vec<&str> = text.lines().filter(|line| !line.trim().is_empty()).collect();
+    let keep: Vec<&str> = text
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
     if keep.is_empty() {
         return format!("the log is empty at {}", path.display());
     }
@@ -169,10 +200,10 @@ pub fn export(to: &Path) -> Result<String, String> {
 
 pub fn flush() {
     let slot = HANDLE.get_or_init(|| Mutex::new(None));
-    if let Ok(guard) = slot.lock() {
-        if let Some(handle) = guard.as_ref() {
-            handle.flush();
-        }
+    if let Ok(guard) = slot.lock()
+        && let Some(handle) = guard.as_ref()
+    {
+        handle.flush();
     }
 }
 
@@ -217,13 +248,20 @@ fn platform_name() -> &'static str {
 
 fn revision() -> String {
     let built = env!("VERGEN_GIT_DESCRIBE");
-    if built.is_empty() { "unknown".to_string() } else { built.to_string() }
+    if built.is_empty() {
+        "unknown".to_string()
+    } else {
+        built.to_string()
+    }
 }
 
 pub fn install_crash_hook() {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        let location = info.location().map(|l| format!("{}:{} {}", l.file(), l.line(), l.column())).unwrap_or_else(|| "unknown place".into());
+        let location = info
+            .location()
+            .map(|l| format!("{}:{} {}", l.file(), l.line(), l.column()))
+            .unwrap_or_else(|| "unknown place".into());
         let payload = if let Some(s) = info.payload().downcast_ref::<&str>() {
             (*s).to_string()
         } else if let Some(s) = info.payload().downcast_ref::<String>() {

@@ -10,7 +10,10 @@ impl Sandbox {
         let dir = std::env::temp_dir().join(format!(
             "calcbench-test-{tag}-{}-{}",
             std::process::id(),
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .subsec_nanos()
         ));
         std::fs::create_dir_all(&dir).unwrap();
         Sandbox { dir }
@@ -85,10 +88,21 @@ fn log_path_tail_and_level_work_on_the_sandbox() {
     let s = Sandbox::new("commands");
     let (ok, out, _) = s.run(&["log", "path"]);
     assert!(ok, "{out}");
-    assert!(out.ends_with(&format!("log{}calcbench_rCURRENT.log", std::path::MAIN_SEPARATOR)), "{out}");
+    assert!(
+        out.ends_with(&format!(
+            "log{}calcbench_rCURRENT.log",
+            std::path::MAIN_SEPARATOR
+        )),
+        "{out}"
+    );
     assert!(s.run(&["log", "tail"]).0);
     assert!(s.run(&["log", "level"]).1.contains("info"));
-    assert!(s.run(&["log", "level", "warn"]).1.to_lowercase().contains("warn"));
+    assert!(
+        s.run(&["log", "level", "warn"])
+            .1
+            .to_lowercase()
+            .contains("warn")
+    );
     assert!(!s.run(&["log", "level", "nonsense"]).0);
     assert!(!s.run(&["log", "nonsense"]).0);
 }
@@ -119,7 +133,14 @@ fn startup_block_names_the_version_platform_and_paths() {
     let s = Sandbox::new("startup");
     s.run(&["log", "path"]);
     let text = s.wait_for("starting");
-    assert!(text.contains(concat!("calcbench ", env!("CARGO_PKG_VERSION"), " starting")), "{text}");
+    assert!(
+        text.contains(concat!(
+            "calcbench ",
+            env!("CARGO_PKG_VERSION"),
+            " starting"
+        )),
+        "{text}"
+    );
     assert!(text.contains("linux"), "{text}");
     assert!(text.contains("settings.toml"), "{text}");
 }

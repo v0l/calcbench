@@ -8,7 +8,10 @@ struct Row {
 }
 
 fn parse_num(s: &str) -> f64 {
-    s.replace(' ', "").replace("...", "").parse().unwrap_or_else(|_| panic!("number {s:?}"))
+    s.replace(' ', "")
+        .replace("...", "")
+        .parse()
+        .unwrap_or_else(|_| panic!("number {s:?}"))
 }
 
 fn nist_rows() -> Vec<Row> {
@@ -17,12 +20,17 @@ fn nist_rows() -> Vec<Row> {
         .skip(11)
         .filter(|l| !l.trim().is_empty())
         .map(|l| {
-            let field = |a: usize, b: usize| l.get(a..b.min(l.len())).unwrap_or("").trim().to_string();
+            let field =
+                |a: usize, b: usize| l.get(a..b.min(l.len())).unwrap_or("").trim().to_string();
             let unc = field(85, 110);
             Row {
                 name: field(0, 60),
                 value: parse_num(&field(60, 85)),
-                uncertainty: if unc == "(exact)" { None } else { Some(parse_num(&unc)) },
+                uncertainty: if unc == "(exact)" {
+                    None
+                } else {
+                    Some(parse_num(&unc))
+                },
                 unit: l.get(110..).unwrap_or("").trim().to_string(),
             }
         })
@@ -33,7 +41,10 @@ fn nist_rows() -> Vec<Row> {
 fn codata_matches_the_nist_table() {
     let rows = nist_rows();
     assert!(rows.len() > 340);
-    let ours: Vec<_> = constants::all().iter().filter(|c| c.category == "codata").collect();
+    let ours: Vec<_> = constants::all()
+        .iter()
+        .filter(|c| c.category == "codata")
+        .collect();
     assert_eq!(ours.len(), rows.len());
     for (row, c) in rows.iter().zip(ours) {
         assert_eq!(row.name, c.name);
@@ -75,7 +86,10 @@ fn search_by_words() {
 #[test]
 fn curated_units_are_understood_by_the_engine() {
     let mut calc = calcbench::engine::Calc::new();
-    for c in constants::all().iter().filter(|c| c.category != "codata" && !c.unit.is_empty()) {
+    for c in constants::all()
+        .iter()
+        .filter(|c| c.category != "codata" && !c.unit.is_empty())
+    {
         let r = calc.eval(&format!("1 ({})", c.unit.replace(' ', " * ")));
         assert!(r.is_ok(), "{}: {} {:?}", c.name, c.unit, r);
     }
@@ -84,7 +98,14 @@ fn curated_units_are_understood_by_the_engine() {
 #[test]
 fn categories_are_present() {
     let cats = constants::categories();
-    for want in ["codata", "maths", "earth", "astronomy", "atmosphere", "materials"] {
+    for want in [
+        "codata",
+        "maths",
+        "earth",
+        "astronomy",
+        "atmosphere",
+        "materials",
+    ] {
         assert!(cats.contains(&want), "{want}");
     }
 }

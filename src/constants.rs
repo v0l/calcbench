@@ -1,7 +1,10 @@
 use serde::Deserialize;
 use std::sync::OnceLock;
 
-const FILES: &[&str] = &[include_str!("../data/codata.toml"), include_str!("../data/constants.toml")];
+const FILES: &[&str] = &[
+    include_str!("../data/codata.toml"),
+    include_str!("../data/constants.toml"),
+];
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Constant {
@@ -28,7 +31,11 @@ pub fn all() -> &'static [Constant] {
     ALL.get_or_init(|| {
         FILES
             .iter()
-            .flat_map(|f| toml::from_str::<File>(f).expect("constants data parses").constant)
+            .flat_map(|f| {
+                toml::from_str::<File>(f)
+                    .expect("constants data parses")
+                    .constant
+            })
             .collect()
     })
 }
@@ -52,7 +59,11 @@ pub fn find(query: &str) -> Vec<&'static Constant> {
     if !exact.is_empty() {
         return exact;
     }
-    let words: Vec<String> = q.to_lowercase().split_whitespace().map(str::to_string).collect();
+    let words: Vec<String> = q
+        .to_lowercase()
+        .split_whitespace()
+        .map(str::to_string)
+        .collect();
     all()
         .iter()
         .filter(|c| {
@@ -65,7 +76,11 @@ pub fn find(query: &str) -> Vec<&'static Constant> {
 impl Constant {
     pub fn with_unit(&self) -> String {
         let v = crate::engine::fmt_sig(self.value, 12);
-        if self.unit.is_empty() { v } else { format!("{v} {}", self.unit) }
+        if self.unit.is_empty() {
+            v
+        } else {
+            format!("{v} {}", self.unit)
+        }
     }
 
     pub fn uncertainty_text(&self) -> String {
@@ -79,7 +94,17 @@ impl Constant {
     }
 
     pub fn line(&self) -> String {
-        let sym = self.symbol.as_deref().map(|s| format!("{s}: ")).unwrap_or_default();
-        format!("{sym}{} = {} ({}, {})", self.name, self.with_unit(), self.uncertainty_text(), self.source)
+        let sym = self
+            .symbol
+            .as_deref()
+            .map(|s| format!("{s}: "))
+            .unwrap_or_default();
+        format!(
+            "{sym}{} = {} ({}, {})",
+            self.name,
+            self.with_unit(),
+            self.uncertainty_text(),
+            self.source
+        )
     }
 }

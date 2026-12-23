@@ -76,7 +76,7 @@ pub const CONSTANTS: &[(&str, f64)] = &[
     ("euler", std::f64::consts::E),
     ("c0", 299_792_458.0),
     ("mu0", 1.256_637_061_27e-6),
-    ("eps0", 8.854_187_8188e-12),
+    ("eps0", 8.854_187_818_8e-12),
     ("Z0", 376.730_313_412),
     ("g0", 9.806_65),
     ("kB", 1.380_649e-23),
@@ -97,7 +97,11 @@ struct Parser<'a> {
 }
 
 pub fn parse(src: &str, vars: &[String]) -> Result<Expr, String> {
-    let mut p = Parser { chars: src.chars().collect(), pos: 0, vars };
+    let mut p = Parser {
+        chars: src.chars().collect(),
+        pos: 0,
+        vars,
+    };
     let e = p.sum()?;
     p.skip();
     if p.pos < p.chars.len() {
@@ -181,7 +185,11 @@ impl Parser<'_> {
         }
         if c.is_ascii_digit() || c == '.' {
             let start = self.pos;
-            while self.chars.get(self.pos).is_some_and(|c| c.is_ascii_digit() || *c == '.') {
+            while self
+                .chars
+                .get(self.pos)
+                .is_some_and(|c| c.is_ascii_digit() || *c == '.')
+            {
                 self.pos += 1;
             }
             if matches!(self.chars.get(self.pos), Some('e' | 'E')) {
@@ -197,11 +205,18 @@ impl Parser<'_> {
                 }
             }
             let s: String = self.chars[start..self.pos].iter().collect();
-            return s.parse().map(Expr::Num).map_err(|_| format!("bad number {s}"));
+            return s
+                .parse()
+                .map(Expr::Num)
+                .map_err(|_| format!("bad number {s}"));
         }
         if c.is_alphabetic() || c == '_' {
             let start = self.pos;
-            while self.chars.get(self.pos).is_some_and(|c| c.is_alphanumeric() || *c == '_') {
+            while self
+                .chars
+                .get(self.pos)
+                .is_some_and(|c| c.is_alphanumeric() || *c == '_')
+            {
                 self.pos += 1;
             }
             let name: String = self.chars[start..self.pos].iter().collect();
@@ -278,7 +293,14 @@ pub fn norm_cdf(x: f64) -> f64 {
 }
 
 fn ln_gamma(x: f64) -> f64 {
-    const C: [f64; 6] = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    const C: [f64; 6] = [
+        76.18009172947146,
+        -86.50532032941677,
+        24.01409824083091,
+        -1.231739572450155,
+        0.1208650973866179e-2,
+        -0.5395239384953e-5,
+    ];
     let mut y = x;
     let tmp = x + 5.5;
     let tmp = tmp - (x + 0.5) * tmp.ln();

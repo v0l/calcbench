@@ -1,10 +1,10 @@
 use crate::engine::{Calc, fmt_number, fmt_sig};
 use crate::log::level_filter;
-use log::info;
 use crate::settings::Settings;
 use crate::{constants, formula, quantities, settings, tables};
 use egui::{Align, Layout, Pos2, Rect, Stroke, Ui, Vec2};
 use egui_bench::prelude::*;
+use log::info;
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -116,7 +116,10 @@ impl App {
             settings: settings::load(),
             status: None,
         };
-        app.quantity = quantities::QUANTITIES.iter().position(|q| q.name == "length").unwrap_or(0);
+        app.quantity = quantities::QUANTITIES
+            .iter()
+            .position(|q| q.name == "length")
+            .unwrap_or(0);
         app.to = 1;
         app.line_result = Some(app.calc.eval(&app.line.clone()));
         app
@@ -124,10 +127,10 @@ impl App {
 
     pub fn opened(ctx: &egui::Context) -> Self {
         let mut app = App::new(ctx);
-        if let Ok(tab) = std::env::var("CALCBENCH_TAB") {
-            if let Some((t, _)) = TABS.iter().find(|(_, l)| *l == tab) {
-                app.tab = *t;
-            }
+        if let Ok(tab) = std::env::var("CALCBENCH_TAB")
+            && let Some((t, _)) = TABS.iter().find(|(_, l)| *l == tab)
+        {
+            app.tab = *t;
         }
         if let Ok(lines) = std::env::var("CALCBENCH_LINES") {
             for l in lines.split(';') {
@@ -150,9 +153,21 @@ impl App {
             .vars
             .iter()
             .enumerate()
-            .map(|(i, v)| (v.s.clone(), if i == 0 { String::new() } else { fmt_sig(v.x, 6) }))
+            .map(|(i, v)| {
+                (
+                    v.s.clone(),
+                    if i == 0 {
+                        String::new()
+                    } else {
+                        fmt_sig(v.x, 6)
+                    },
+                )
+            })
             .collect();
-        self.open_card = Some(Card { id: id.to_string(), inputs });
+        self.open_card = Some(Card {
+            id: id.to_string(),
+            inputs,
+        });
         self.tab = Tab::Formulas;
     }
 
@@ -172,11 +187,22 @@ impl App {
             self.installed = true;
         }
         egui::Panel::top("header")
-            .frame(egui::Frame::NONE.fill(CHASSIS).inner_margin(egui::Margin { left: 12, right: 12, top: TOP_INSET, bottom: 6 }))
+            .frame(egui::Frame::NONE.fill(CHASSIS).inner_margin(egui::Margin {
+                left: 12,
+                right: 12,
+                top: TOP_INSET,
+                bottom: 6,
+            }))
             .show(ui, |ui| {
-                ui.label(egui::RichText::new("CALCBENCH").font(legend_font(16.0)).color(VALUE).extra_letter_spacing(2.0));
+                ui.label(
+                    egui::RichText::new("CALCBENCH")
+                        .font(legend_font(16.0))
+                        .color(VALUE)
+                        .extra_letter_spacing(2.0),
+                );
                 ui.add_space(4.0);
-                let options: Vec<(Tab, &str, Option<usize>)> = TABS.iter().map(|(t, l)| (*t, *l, None)).collect();
+                let options: Vec<(Tab, &str, Option<usize>)> =
+                    TABS.iter().map(|(t, l)| (*t, *l, None)).collect();
                 segments(ui, &mut self.tab, &options);
             });
         if let Some((msg, fault)) = self.status.clone() {
@@ -188,23 +214,28 @@ impl App {
         egui::CentralPanel::no_frame().show(ui, |ui| {
             let r = ui.max_rect();
             ui.painter().rect_filled(r, 0.0, CHASSIS);
-            ui.painter().line_segment([r.left_top(), r.right_top()], Stroke::new(1.0, ETCH));
-            egui::Frame::NONE.inner_margin(egui::Margin::same(10)).show(ui, |ui| {
-                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 8.0;
-                    let width = ui.available_width().min(980.0);
-                    ui.set_max_width(width);
-                    match self.tab {
-                        Tab::Convert => self.convert(ui),
-                        Tab::Constants => self.constants(ui),
-                        Tab::Formulas => self.formulas(ui),
-                        Tab::Calculator => self.calculator(ui),
-                        Tab::Plot => self.plot(ui),
-                        Tab::Tools => self.tools(ui),
-                        Tab::Settings => self.settings(ui),
-                    }
+            ui.painter()
+                .line_segment([r.left_top(), r.right_top()], Stroke::new(1.0, ETCH));
+            egui::Frame::NONE
+                .inner_margin(egui::Margin::same(10))
+                .show(ui, |ui| {
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.y = 8.0;
+                            let width = ui.available_width().min(980.0);
+                            ui.set_max_width(width);
+                            match self.tab {
+                                Tab::Convert => self.convert(ui),
+                                Tab::Constants => self.constants(ui),
+                                Tab::Formulas => self.formulas(ui),
+                                Tab::Calculator => self.calculator(ui),
+                                Tab::Plot => self.plot(ui),
+                                Tab::Tools => self.tools(ui),
+                                Tab::Settings => self.settings(ui),
+                            }
+                        });
                 });
-            });
         });
     }
 
@@ -215,33 +246,50 @@ impl App {
 
     fn convert(&mut self, ui: &mut Ui) {
         let mut copy = None;
-        section(ui, "expression", "units, prefixes and arithmetic: 60 mph to m/s", |ui| {
-            let mut go = false;
-            field_then(ui, &mut self.line, "3 ft 2 in to cm", 100.0, |ui| {
-                go = ui.add(Key::new("convert").solid(READOUT).min_width(90.0)).clicked();
-            });
-            if ui.input(|i| i.key_pressed(egui::Key::Enter)) && ui.memory(|m| m.focused().is_some()) {
-                go = true;
-            }
-            if go {
-                self.line_result = Some(self.calc.eval(&self.line.clone()));
-            }
-            match &self.line_result {
-                Some(Ok(r)) => {
-                    let r = r.clone();
-                    hero_text(ui, &r, TRACE);
-                    if ui.add(Key::new("copy").outline(VALUE)).clicked() {
-                        copy = Some(r);
-                    }
+        section(
+            ui,
+            "expression",
+            "units, prefixes and arithmetic: 60 mph to m/s",
+            |ui| {
+                let mut go = false;
+                field_then(ui, &mut self.line, "3 ft 2 in to cm", 100.0, |ui| {
+                    go = ui
+                        .add(Key::new("convert").solid(READOUT).min_width(90.0))
+                        .clicked();
+                });
+                if ui.input(|i| i.key_pressed(egui::Key::Enter))
+                    && ui.memory(|m| m.focused().is_some())
+                {
+                    go = true;
                 }
-                Some(Err(e)) => status(ui, false, e),
-                None => {}
-            }
-        });
+                if go {
+                    self.line_result = Some(self.calc.eval(&self.line.clone()));
+                }
+                match &self.line_result {
+                    Some(Ok(r)) => {
+                        let r = r.clone();
+                        hero_text(ui, &r, TRACE);
+                        if ui.add(Key::new("copy").outline(VALUE)).clicked() {
+                            copy = Some(r);
+                        }
+                    }
+                    Some(Err(e)) => status(ui, false, e),
+                    None => {}
+                }
+            },
+        );
         section(ui, "by quantity", "pick what you are measuring", |ui| {
             let before = self.quantity;
             row(ui, "quantity", |ui| {
-                choice(ui, "quantity", &mut self.quantity, quantities::QUANTITIES.iter().enumerate().map(|(i, q)| (i, q.name.to_string())));
+                choice(
+                    ui,
+                    "quantity",
+                    &mut self.quantity,
+                    quantities::QUANTITIES
+                        .iter()
+                        .enumerate()
+                        .map(|(i, q)| (i, q.name.to_string())),
+                );
             });
             if before != self.quantity {
                 self.from = 0;
@@ -252,10 +300,26 @@ impl App {
                 field(ui, &mut self.amount, "1");
             });
             row(ui, "from", |ui| {
-                choice(ui, "from", &mut self.from, q.units.iter().enumerate().map(|(i, u)| (i, (*u).to_string())));
+                choice(
+                    ui,
+                    "from",
+                    &mut self.from,
+                    q.units
+                        .iter()
+                        .enumerate()
+                        .map(|(i, u)| (i, (*u).to_string())),
+                );
             });
             row(ui, "to", |ui| {
-                choice(ui, "to", &mut self.to, q.units.iter().enumerate().map(|(i, u)| (i, (*u).to_string())));
+                choice(
+                    ui,
+                    "to",
+                    &mut self.to,
+                    q.units
+                        .iter()
+                        .enumerate()
+                        .map(|(i, u)| (i, (*u).to_string())),
+                );
             });
             ui.horizontal(|ui| {
                 if ui.add(Key::new("swap").outline(VALUE)).clicked() {
@@ -278,7 +342,10 @@ impl App {
         section(ui, &format!("{} in every unit", q.name), "", |ui| {
             let from = q.units[self.from.min(q.units.len() - 1)];
             for u in q.units {
-                let text = self.calc.eval(&format!("{} {from} to {u}", self.amount)).unwrap_or_else(|e| e);
+                let text = self
+                    .calc
+                    .eval(&format!("{} {from} to {u}", self.amount))
+                    .unwrap_or_else(|e| e);
                 Line::new().legend(u).column(ui, 90.0).value(text).show(ui);
             }
         });
@@ -291,9 +358,14 @@ impl App {
         section(ui, "find", "name, symbol or a word from it", |ui| {
             field(ui, &mut self.const_query, "electron mass, kB, copper");
             let cats = constants::categories();
-            let mut options: Vec<(Option<&'static str>, &str, Option<usize>)> = vec![(None, "all", Some(constants::all().len()))];
+            let mut options: Vec<(Option<&'static str>, &str, Option<usize>)> =
+                vec![(None, "all", Some(constants::all().len()))];
             for c in &cats {
-                options.push((Some(*c), c, Some(constants::all().iter().filter(|k| k.category == *c).count())));
+                options.push((
+                    Some(*c),
+                    c,
+                    Some(constants::all().iter().filter(|k| k.category == *c).count()),
+                ));
             }
             segments(ui, &mut self.const_category, &options);
         });
@@ -302,7 +374,10 @@ impl App {
         } else {
             constants::find(&self.const_query)
         };
-        let hits: Vec<_> = hits.into_iter().filter(|c| self.const_category.is_none_or(|k| c.category == k)).collect();
+        let hits: Vec<_> = hits
+            .into_iter()
+            .filter(|c| self.const_category.is_none_or(|k| c.category == k))
+            .collect();
         let total = hits.len();
         let mut copy = None;
         for c in hits.into_iter().take(SHOWN) {
@@ -314,13 +389,29 @@ impl App {
                 },
                 |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(egui::RichText::new(c.with_unit()).font(figure(15.0)).color(VALUE));
+                        ui.label(
+                            egui::RichText::new(c.with_unit())
+                                .font(figure(15.0))
+                                .color(VALUE),
+                        );
                     });
                     if let Some(s) = &c.symbol {
-                        Line::new().legend("symbol").column(ui, 90.0).value(s.clone()).show(ui);
+                        Line::new()
+                            .legend("symbol")
+                            .column(ui, 90.0)
+                            .value(s.clone())
+                            .show(ui);
                     }
-                    Line::new().legend("uncertainty").column(ui, 90.0).value(c.uncertainty_text()).show(ui);
-                    Line::new().legend("source").column(ui, 90.0).note(format!("{}, {}", c.source, c.category)).show(ui);
+                    Line::new()
+                        .legend("uncertainty")
+                        .column(ui, 90.0)
+                        .value(c.uncertainty_text())
+                        .show(ui);
+                    Line::new()
+                        .legend("source")
+                        .column(ui, 90.0)
+                        .note(format!("{}, {}", c.source, c.category))
+                        .show(ui);
                     ui.horizontal(|ui| {
                         if ui.add(Key::new("copy value").outline(VALUE)).clicked() {
                             copy = Some(fmt_sig(c.value, 17));
@@ -347,9 +438,14 @@ impl App {
         section(ui, "find", "name, topic or variable", |ui| {
             field(ui, &mut self.formula_query, "divider, filter, orbit, loan");
             let cats = formula::categories();
-            let mut options: Vec<(Option<&'static str>, &str, Option<usize>)> = vec![(None, "all", Some(formula::all().len()))];
+            let mut options: Vec<(Option<&'static str>, &str, Option<usize>)> =
+                vec![(None, "all", Some(formula::all().len()))];
             for c in &cats {
-                options.push((Some(*c), c, Some(formula::all().iter().filter(|f| f.category == *c).count())));
+                options.push((
+                    Some(*c),
+                    c,
+                    Some(formula::all().iter().filter(|f| f.category == *c).count()),
+                ));
             }
             segments(ui, &mut self.formula_category, &options);
         });
@@ -358,7 +454,10 @@ impl App {
         } else {
             formula::search(&self.formula_query)
         };
-        let hits: Vec<_> = hits.into_iter().filter(|f| self.formula_category.is_none_or(|k| f.category == k)).collect();
+        let hits: Vec<_> = hits
+            .into_iter()
+            .filter(|f| self.formula_category.is_none_or(|k| f.category == k))
+            .collect();
         if hits.is_empty() {
             note(ui, "no formula matches", LEGEND);
         }
@@ -373,7 +472,10 @@ impl App {
                 |ui| {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         let label = if is_open { "close" } else { "open" };
-                        if ui.add(Key::new(label).outline(VALUE).id_salt(&f.id)).clicked() {
+                        if ui
+                            .add(Key::new(label).outline(VALUE).id_salt(&f.id))
+                            .clicked()
+                        {
                             if is_open {
                                 close = true;
                             } else {
@@ -386,9 +488,15 @@ impl App {
                     });
                 },
                 |ui| {
-                    ui.label(egui::RichText::new(formula::pretty(&f.equation)).font(figure(16.0)).color(VALUE));
+                    ui.label(
+                        egui::RichText::new(formula::pretty(&f.equation))
+                            .font(figure(16.0))
+                            .color(VALUE),
+                    );
                     if is_open {
-                        if let Some(c) = copy_card(ui, &mut self.calc, f, self.open_card.as_mut().unwrap()) {
+                        if let Some(c) =
+                            copy_card(ui, &mut self.calc, f, self.open_card.as_mut().unwrap())
+                        {
                             copy = Some(c);
                         }
                     } else {
@@ -398,7 +506,10 @@ impl App {
             );
         }
         if hits.len() > SHOWN {
-            hint(ui, &format!("{} more: narrow the search", hits.len() - SHOWN));
+            hint(
+                ui,
+                &format!("{} more: narrow the search", hits.len() - SHOWN),
+            );
         }
         if close {
             self.open_card = None;
@@ -412,25 +523,38 @@ impl App {
     }
 
     fn calculator(&mut self, ui: &mut Ui) {
-        section(ui, "calculator", "units, variables (x = 5), functions, complex numbers (1 + 2i)", |ui| {
-            let mut go = false;
-            let resp = field_then(ui, &mut self.expression, "(1+2i)*(3-i), sqrt(2) m, x = 5", 100.0, |ui| {
-                go = ui.add(Key::new("evaluate").solid(READOUT).min_width(90.0)).clicked();
-            });
-            if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                go = true;
-                resp.request_focus();
-            }
-            if go {
-                self.evaluate();
-            }
-            ui.horizontal(|ui| {
-                if ui.add(Key::new("clear history").outline(VALUE)).clicked() {
-                    self.history.clear();
-                    self.calc.clear();
+        section(
+            ui,
+            "calculator",
+            "units, variables (x = 5), functions, complex numbers (1 + 2i)",
+            |ui| {
+                let mut go = false;
+                let resp = field_then(
+                    ui,
+                    &mut self.expression,
+                    "(1+2i)*(3-i), sqrt(2) m, x = 5",
+                    100.0,
+                    |ui| {
+                        go = ui
+                            .add(Key::new("evaluate").solid(READOUT).min_width(90.0))
+                            .clicked();
+                    },
+                );
+                if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    go = true;
+                    resp.request_focus();
                 }
-            });
-        });
+                if go {
+                    self.evaluate();
+                }
+                ui.horizontal(|ui| {
+                    if ui.add(Key::new("clear history").outline(VALUE)).clicked() {
+                        self.history.clear();
+                        self.calc.clear();
+                    }
+                });
+            },
+        );
         let mut reuse = None;
         let mut copy = None;
         for (i, (src, res)) in self.history.iter().enumerate().rev() {
@@ -444,10 +568,16 @@ impl App {
                     Ok(r) => {
                         ui.label(egui::RichText::new(r).font(figure(16.0)).color(TRACE));
                         ui.horizontal(|ui| {
-                            if ui.add(Key::new("copy").outline(VALUE).id_salt(("copy", i))).clicked() {
+                            if ui
+                                .add(Key::new("copy").outline(VALUE).id_salt(("copy", i)))
+                                .clicked()
+                            {
                                 copy = Some(r.clone());
                             }
-                            if ui.add(Key::new("reuse").outline(VALUE).id_salt(("reuse", i))).clicked() {
+                            if ui
+                                .add(Key::new("reuse").outline(VALUE).id_salt(("reuse", i)))
+                                .clicked()
+                            {
                                 reuse = Some(src.clone());
                             }
                         });
@@ -465,27 +595,42 @@ impl App {
     }
 
     fn plot(&mut self, ui: &mut Ui) {
-        section(ui, "plot y = f(x)", "x is the variable, units label the axes", |ui| {
-            row(ui, "y =", |ui| {
-                field(ui, &mut self.plot_expr, "sin(x)/x");
-            });
-            row(ui, "x from", |ui| {
-                field(ui, &mut self.plot_lo, "-20");
-            });
-            row(ui, "x to", |ui| {
-                field(ui, &mut self.plot_hi, "20");
-            });
-            row(ui, "x unit", |ui| {
-                field(ui, &mut self.plot_x_unit, "s");
-            });
-            row(ui, "y unit", |ui| {
-                field(ui, &mut self.plot_y_unit, "V");
-            });
-        });
-        let lo = self.calc.value_in(&self.plot_lo, &self.plot_x_unit).or_else(|_| self.calc.value_in(&self.plot_lo, ""));
-        let hi = self.calc.value_in(&self.plot_hi, &self.plot_x_unit).or_else(|_| self.calc.value_in(&self.plot_hi, ""));
+        section(
+            ui,
+            "plot y = f(x)",
+            "x is the variable, units label the axes",
+            |ui| {
+                row(ui, "y =", |ui| {
+                    field(ui, &mut self.plot_expr, "sin(x)/x");
+                });
+                row(ui, "x from", |ui| {
+                    field(ui, &mut self.plot_lo, "-20");
+                });
+                row(ui, "x to", |ui| {
+                    field(ui, &mut self.plot_hi, "20");
+                });
+                row(ui, "x unit", |ui| {
+                    field(ui, &mut self.plot_x_unit, "s");
+                });
+                row(ui, "y unit", |ui| {
+                    field(ui, &mut self.plot_y_unit, "V");
+                });
+            },
+        );
+        let lo = self
+            .calc
+            .value_in(&self.plot_lo, &self.plot_x_unit)
+            .or_else(|_| self.calc.value_in(&self.plot_lo, ""));
+        let hi = self
+            .calc
+            .value_in(&self.plot_hi, &self.plot_x_unit)
+            .or_else(|_| self.calc.value_in(&self.plot_hi, ""));
         let (Ok(lo), Ok(hi)) = (lo, hi) else {
-            status(ui, false, "the x range needs numbers, optionally with the x unit");
+            status(
+                ui,
+                false,
+                "the x range needs numbers, optionally with the x unit",
+            );
             return;
         };
         if hi <= lo {
@@ -508,7 +653,12 @@ impl App {
                 field(ui, &mut self.base_input, "255, 0xFF, -5");
             });
             row(ui, "bits", |ui| {
-                choice(ui, "bits", &mut self.base_bits, [8u32, 16, 32, 64].into_iter().map(|b| (b, b.to_string())));
+                choice(
+                    ui,
+                    "bits",
+                    &mut self.base_bits,
+                    [8u32, 16, 32, 64].into_iter().map(|b| (b, b.to_string())),
+                );
             });
             match tables::parse_int(&self.base_input) {
                 Ok(v) => {
@@ -532,7 +682,11 @@ impl App {
                 field(ui, &mut self.float_input, "3.14159 or 0x40490FDB");
             });
             let text = self.float_input.trim().to_string();
-            let f32v = if text.to_lowercase().starts_with("0x") { tables::float32_from_hex(&text) } else { self.calc.value_in(&text, "").map(|v| v as f32) };
+            let f32v = if text.to_lowercase().starts_with("0x") {
+                tables::float32_from_hex(&text)
+            } else {
+                self.calc.value_in(&text, "").map(|v| v as f32)
+            };
             match f32v {
                 Ok(v) => {
                     let f = tables::float32(v);
@@ -548,58 +702,112 @@ impl App {
                 Err(e) => status(ui, false, &e),
             }
         });
-        section(ui, "bitwise", "and, or, xor, nand, nor, shl, shr, rol, ror", |ui| {
-            row(ui, "a", |ui| {
-                field(ui, &mut self.bit_a, "0xF0");
-            });
-            row(ui, "b", |ui| {
-                field(ui, &mut self.bit_b, "0x3C");
-            });
-            row(ui, "operation", |ui| {
-                choice(ui, "bitop", &mut self.bit_op, ["and", "or", "xor", "nand", "nor", "shl", "shr", "rol", "ror"].into_iter().map(|o| (o, o.to_string())));
-            });
-            let r = tables::parse_int(&self.bit_a).and_then(|a| tables::parse_int(&self.bit_b).and_then(|b| tables::bitwise(self.bit_op, a, b, 8)));
-            match r {
-                Ok(v) => {
-                    let b = tables::bases(v, 8);
-                    reading(ui, "result", format!("{v}  hex {}  bin {}", b.hex, b.binary));
-                }
-                Err(e) => status(ui, false, &e),
-            }
-        });
-        section(ui, "e-series", "nearest standard value and divider pairs", |ui| {
-            row(ui, "series", |ui| {
-                choice(ui, "series", &mut self.series, tables::SERIES.iter().map(|s| (*s, (*s).to_string())));
-            });
-            row(ui, "value", |ui| {
-                field(ui, &mut self.series_value, "4800");
-            });
-            match self.calc.value_in(&self.series_value, "").ok().and_then(|v| tables::nearest(self.series, v).map(|n| (v, n))) {
-                Some((v, n)) => reading(ui, "nearest", format!("{} ({:+.2}%)", formula::engineering(n, "ohm", 10), (n / v - 1.0) * 100.0)),
-                None => status(ui, false, "enter a positive number"),
-            }
-            row(ui, "divider ratio", |ui| {
-                field(ui, &mut self.divider_ratio, "0.66");
-            });
-            match self.calc.value_in(&self.divider_ratio, "") {
-                Ok(r) => {
-                    for p in tables::divider_pairs(self.series, r, 1e3, 1e5, 3) {
+        section(
+            ui,
+            "bitwise",
+            "and, or, xor, nand, nor, shl, shr, rol, ror",
+            |ui| {
+                row(ui, "a", |ui| {
+                    field(ui, &mut self.bit_a, "0xF0");
+                });
+                row(ui, "b", |ui| {
+                    field(ui, &mut self.bit_b, "0x3C");
+                });
+                row(ui, "operation", |ui| {
+                    choice(
+                        ui,
+                        "bitop",
+                        &mut self.bit_op,
+                        [
+                            "and", "or", "xor", "nand", "nor", "shl", "shr", "rol", "ror",
+                        ]
+                        .into_iter()
+                        .map(|o| (o, o.to_string())),
+                    );
+                });
+                let r = tables::parse_int(&self.bit_a).and_then(|a| {
+                    tables::parse_int(&self.bit_b)
+                        .and_then(|b| tables::bitwise(self.bit_op, a, b, 8))
+                });
+                match r {
+                    Ok(v) => {
+                        let b = tables::bases(v, 8);
                         reading(
                             ui,
-                            "r1 / r2",
-                            format!("{} / {}  {:.4} ({:+.2}%)", formula::engineering(p.r1, "ohm", 10), formula::engineering(p.r2, "ohm", 10), p.ratio, p.error * 100.0),
+                            "result",
+                            format!("{v}  hex {}  bin {}", b.hex, b.binary),
                         );
                     }
+                    Err(e) => status(ui, false, &e),
                 }
-                Err(e) => status(ui, false, &e),
-            }
-        });
+            },
+        );
+        section(
+            ui,
+            "e-series",
+            "nearest standard value and divider pairs",
+            |ui| {
+                row(ui, "series", |ui| {
+                    choice(
+                        ui,
+                        "series",
+                        &mut self.series,
+                        tables::SERIES.iter().map(|s| (*s, (*s).to_string())),
+                    );
+                });
+                row(ui, "value", |ui| {
+                    field(ui, &mut self.series_value, "4800");
+                });
+                match self
+                    .calc
+                    .value_in(&self.series_value, "")
+                    .ok()
+                    .and_then(|v| tables::nearest(self.series, v).map(|n| (v, n)))
+                {
+                    Some((v, n)) => reading(
+                        ui,
+                        "nearest",
+                        format!(
+                            "{} ({:+.2}%)",
+                            formula::engineering(n, "ohm", 10),
+                            (n / v - 1.0) * 100.0
+                        ),
+                    ),
+                    None => status(ui, false, "enter a positive number"),
+                }
+                row(ui, "divider ratio", |ui| {
+                    field(ui, &mut self.divider_ratio, "0.66");
+                });
+                match self.calc.value_in(&self.divider_ratio, "") {
+                    Ok(r) => {
+                        for p in tables::divider_pairs(self.series, r, 1e3, 1e5, 3) {
+                            reading(
+                                ui,
+                                "r1 / r2",
+                                format!(
+                                    "{} / {}  {:.4} ({:+.2}%)",
+                                    formula::engineering(p.r1, "ohm", 10),
+                                    formula::engineering(p.r2, "ohm", 10),
+                                    p.ratio,
+                                    p.error * 100.0
+                                ),
+                            );
+                        }
+                    }
+                    Err(e) => status(ui, false, &e),
+                }
+            },
+        );
         section(ui, "resistor colour code", "ohms to bands", |ui| {
             row(ui, "resistance", |ui| {
                 field(ui, &mut self.colour_input, "470 or 4.7 kohm");
             });
-            let ohms = self.colour_input.trim().parse::<f64>().or_else(|_| self.calc.value_in(&self.colour_input, "ohm"));
-            match ohms.map_err(|e| e).and_then(|o| tables::colour_bands(o, 5.0, 4)) {
+            let ohms = self
+                .colour_input
+                .trim()
+                .parse::<f64>()
+                .or_else(|_| self.calc.value_in(&self.colour_input, "ohm"));
+            match ohms.and_then(|o| tables::colour_bands(o, 5.0, 4)) {
                 Ok(b) => {
                     ui.horizontal_wrapped(|ui| {
                         for name in b {
@@ -624,61 +832,87 @@ impl App {
     fn settings(&mut self, ui: &mut Ui) {
         let mut saved = false;
         let mut fault: Option<String> = None;
-        section(ui, "window settings", "the store, not a config file", |ui| {
-            row(ui, "units system", |ui| {
-                if choice(ui, "units system", &mut self.settings.units_system, SYSTEMS.iter().map(|s| (*s, s.to_string()))) {
-                    saved = true;
-                }
-            });
-            row(ui, "precision", |ui| {
-                if choice(
-                    ui,
-                    "precision",
-                    &mut self.settings.precision,
-                    Settings::precisions().iter().map(|d| (*d, format!("{d} significant digits"))),
-                ) {
-                    saved = true;
-                }
-            });
-            row(ui, "log files kept", |ui| {
-                if choice(
-                    ui,
-                    "keep files",
-                    &mut self.settings.keep_files,
-                    (settings::MIN_KEEP_FILES..=settings::MAX_KEEP_FILES).map(|n| (n, format!("{n} rotated files"))),
-                ) {
-                    saved = true;
-                }
-            });
-            if fault.is_none() && saved {
-                match settings::save(&self.settings) {
-                    Ok(()) => {
-                        self.calc = Calc::with_digits(self.settings.precision as usize);
-                        info!("settings saved: units_system {}, precision {}, keep_files {}", self.settings.units_system, self.settings.precision, self.settings.keep_files);
+        section(
+            ui,
+            "window settings",
+            "the store, not a config file",
+            |ui| {
+                row(ui, "units system", |ui| {
+                    if choice(
+                        ui,
+                        "units system",
+                        &mut self.settings.units_system,
+                        SYSTEMS.iter().map(|s| (*s, s.to_string())),
+                    ) {
+                        saved = true;
                     }
-                    Err(e) => fault = Some(e),
+                });
+                row(ui, "precision", |ui| {
+                    if choice(
+                        ui,
+                        "precision",
+                        &mut self.settings.precision,
+                        Settings::precisions()
+                            .iter()
+                            .map(|d| (*d, format!("{d} significant digits"))),
+                    ) {
+                        saved = true;
+                    }
+                });
+                row(ui, "log files kept", |ui| {
+                    if choice(
+                        ui,
+                        "keep files",
+                        &mut self.settings.keep_files,
+                        (settings::MIN_KEEP_FILES..=settings::MAX_KEEP_FILES)
+                            .map(|n| (n, format!("{n} rotated files"))),
+                    ) {
+                        saved = true;
+                    }
+                });
+                if fault.is_none() && saved {
+                    match settings::save(&self.settings) {
+                        Ok(()) => {
+                            self.calc = Calc::with_digits(self.settings.precision as usize);
+                            info!(
+                                "settings saved: units_system {}, precision {}, keep_files {}",
+                                self.settings.units_system,
+                                self.settings.precision,
+                                self.settings.keep_files
+                            );
+                        }
+                        Err(e) => fault = Some(e),
+                    }
                 }
-            }
-        });
-        section(ui, "log", "every failed conversion and formula error", |ui| {
-            reading(ui, "file", settings_log_path());
-            reading(ui, "level", level_filter().to_string().to_lowercase());
-            ui.horizontal_wrapped(|ui| {
-                if ui.add(Key::new("copy log path").outline(VALUE)).clicked() {
-                    ui.ctx().copy_text(settings_log_path());
-                    self.status = Some(("copied the log path".into(), false));
-                }
-                if ui.add(Key::new("open log level").outline(VALUE)).clicked() {
-                    let next = match level_filter() {
-                        log::LevelFilter::Info => log::LevelFilter::Debug,
-                        log::LevelFilter::Debug => log::LevelFilter::Info,
-                        other => other,
-                    };
-                    crate::log::set_level(next);
-                    self.status = Some((format!("log level is {}", next.to_string().to_lowercase()), false));
-                }
-            });
-        });
+            },
+        );
+        section(
+            ui,
+            "log",
+            "every failed conversion and formula error",
+            |ui| {
+                reading(ui, "file", settings_log_path());
+                reading(ui, "level", level_filter().to_string().to_lowercase());
+                ui.horizontal_wrapped(|ui| {
+                    if ui.add(Key::new("copy log path").outline(VALUE)).clicked() {
+                        ui.ctx().copy_text(settings_log_path());
+                        self.status = Some(("copied the log path".into(), false));
+                    }
+                    if ui.add(Key::new("open log level").outline(VALUE)).clicked() {
+                        let next = match level_filter() {
+                            log::LevelFilter::Info => log::LevelFilter::Debug,
+                            log::LevelFilter::Debug => log::LevelFilter::Info,
+                            other => other,
+                        };
+                        crate::log::set_level(next);
+                        self.status = Some((
+                            format!("log level is {}", next.to_string().to_lowercase()),
+                            false,
+                        ));
+                    }
+                });
+            },
+        );
         if let Some(e) = fault {
             status(ui, false, &e);
         }
@@ -689,7 +923,11 @@ fn settings_log_path() -> String {
     crate::log::path().display().to_string()
 }
 
-const SYSTEMS: &[settings::UnitSystem] = &[settings::UnitSystem::Metric, settings::UnitSystem::Imperial, settings::UnitSystem::Mixed];
+const SYSTEMS: &[settings::UnitSystem] = &[
+    settings::UnitSystem::Metric,
+    settings::UnitSystem::Imperial,
+    settings::UnitSystem::Mixed,
+];
 
 fn band_tint(name: &str) -> egui::Color32 {
     match name {
@@ -707,20 +945,34 @@ fn hero_text(ui: &mut Ui, text: &str, tint: egui::Color32) {
     hero(ui, "result", num, unit, tint);
 }
 
-fn copy_card(ui: &mut Ui, calc: &mut Calc, f: &formula::Formula, card: &mut Card) -> Option<String> {
+fn copy_card(
+    ui: &mut Ui,
+    calc: &mut Calc,
+    f: &formula::Formula,
+    card: &mut Card,
+) -> Option<String> {
     let mut copy = None;
     if !f.notes.is_empty() {
         hint(ui, &f.notes);
     }
     for v in &f.vars {
-        let hint_text = if v.u.is_empty() { v.n.clone() } else { format!("{} [{}]", v.n, v.u) };
+        let hint_text = if v.u.is_empty() {
+            v.n.clone()
+        } else {
+            format!("{} [{}]", v.n, v.u)
+        };
         let text = card.inputs.entry(v.s.clone()).or_default();
         row(ui, &v.s, |ui| {
             field(ui, text, &hint_text);
         });
         Line::new().note(hint_text).size(10.5).show(ui);
     }
-    let given: Vec<(String, String)> = card.inputs.iter().filter(|(_, t)| !t.trim().is_empty()).map(|(k, t)| (k.clone(), t.clone())).collect();
+    let given: Vec<(String, String)> = card
+        .inputs
+        .iter()
+        .filter(|(_, t)| !t.trim().is_empty())
+        .map(|(k, t)| (k.clone(), t.clone()))
+        .collect();
     let digits = calc.digits();
     match formula::solve_with_units(calc, f, &given) {
         Ok(s) => {
@@ -733,7 +985,11 @@ fn copy_card(ui: &mut Ui, calc: &mut Calc, f: &formula::Formula, card: &mut Card
         }
         Err(e) => status(ui, false, &e),
     }
-    Line::new().legend("source").column(ui, 90.0).note(f.source.clone()).show(ui);
+    Line::new()
+        .legend("source")
+        .column(ui, 90.0)
+        .note(f.source.clone())
+        .show(ui);
     copy
 }
 
@@ -750,13 +1006,25 @@ fn nice_step(span: f64) -> f64 {
     let raw = span / 6.0;
     let mag = 10f64.powf(raw.log10().floor());
     let r = raw / mag;
-    mag * if r < 1.5 { 1.0 } else if r < 3.5 { 2.0 } else if r < 7.5 { 5.0 } else { 10.0 }
+    mag * if r < 1.5 {
+        1.0
+    } else if r < 3.5 {
+        2.0
+    } else if r < 7.5 {
+        5.0
+    } else {
+        10.0
+    }
 }
 
 pub fn draw_plot(ui: &mut Ui, pts: &[(f64, f64)], lo: f64, hi: f64, x_unit: &str, y_unit: &str) {
     let finite: Vec<f64> = pts.iter().map(|p| p.1).filter(|y| y.is_finite()).collect();
     if finite.is_empty() {
-        status(ui, false, "the expression gives no finite values in that range");
+        status(
+            ui,
+            false,
+            "the expression gives no finite values in that range",
+        );
         return;
     }
     let mut ylo = finite.iter().cloned().fold(f64::INFINITY, f64::min);
@@ -769,10 +1037,16 @@ pub fn draw_plot(ui: &mut Ui, pts: &[(f64, f64)], lo: f64, hi: f64, x_unit: &str
     ylo -= pad;
     yhi += pad;
     let height = (ui.available_width() * 0.55).clamp(220.0, 420.0);
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), height), egui::Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(
+        Vec2::new(ui.available_width(), height),
+        egui::Sense::hover(),
+    );
     let p = ui.painter_at(rect);
     p.rect_filled(rect, 2.0, WELL);
-    let plot = Rect::from_min_max(Pos2::new(rect.left() + 64.0, rect.top() + 14.0), Pos2::new(rect.right() - 14.0, rect.bottom() - 38.0));
+    let plot = Rect::from_min_max(
+        Pos2::new(rect.left() + 64.0, rect.top() + 14.0),
+        Pos2::new(rect.right() - 14.0, rect.bottom() - 38.0),
+    );
     let px = |x: f64| plot.left() + ((x - lo) / (hi - lo)) as f32 * plot.width();
     let py = |y: f64| plot.bottom() - ((y - ylo) / (yhi - ylo)) as f32 * plot.height();
     let grid = Stroke::new(1.0, ETCH);
@@ -780,23 +1054,53 @@ pub fn draw_plot(ui: &mut Ui, pts: &[(f64, f64)], lo: f64, hi: f64, x_unit: &str
     let mut x = (lo / step).ceil() * step;
     while x <= hi + step * 1e-9 {
         let at = px(x);
-        p.line_segment([Pos2::new(at, plot.top()), Pos2::new(at, plot.bottom())], grid);
-        p.text(Pos2::new(at, plot.bottom() + 4.0), egui::Align2::CENTER_TOP, fmt_number(round_tick(x, step)), figure(11.0), LEGEND);
+        p.line_segment(
+            [Pos2::new(at, plot.top()), Pos2::new(at, plot.bottom())],
+            grid,
+        );
+        p.text(
+            Pos2::new(at, plot.bottom() + 4.0),
+            egui::Align2::CENTER_TOP,
+            fmt_number(round_tick(x, step)),
+            figure(11.0),
+            LEGEND,
+        );
         x += step;
     }
     let ystep = nice_step(yhi - ylo);
     let mut y = (ylo / ystep).ceil() * ystep;
     while y <= yhi + ystep * 1e-9 {
         let at = py(y);
-        p.line_segment([Pos2::new(plot.left(), at), Pos2::new(plot.right(), at)], grid);
-        p.text(Pos2::new(plot.left() - 6.0, at), egui::Align2::RIGHT_CENTER, fmt_number(round_tick(y, ystep)), figure(11.0), LEGEND);
+        p.line_segment(
+            [Pos2::new(plot.left(), at), Pos2::new(plot.right(), at)],
+            grid,
+        );
+        p.text(
+            Pos2::new(plot.left() - 6.0, at),
+            egui::Align2::RIGHT_CENTER,
+            fmt_number(round_tick(y, ystep)),
+            figure(11.0),
+            LEGEND,
+        );
         y += ystep;
     }
     if lo < 0.0 && hi > 0.0 {
-        p.line_segment([Pos2::new(px(0.0), plot.top()), Pos2::new(px(0.0), plot.bottom())], Stroke::new(1.0, LEGEND));
+        p.line_segment(
+            [
+                Pos2::new(px(0.0), plot.top()),
+                Pos2::new(px(0.0), plot.bottom()),
+            ],
+            Stroke::new(1.0, LEGEND),
+        );
     }
     if ylo < 0.0 && yhi > 0.0 {
-        p.line_segment([Pos2::new(plot.left(), py(0.0)), Pos2::new(plot.right(), py(0.0))], Stroke::new(1.0, LEGEND));
+        p.line_segment(
+            [
+                Pos2::new(plot.left(), py(0.0)),
+                Pos2::new(plot.right(), py(0.0)),
+            ],
+            Stroke::new(1.0, LEGEND),
+        );
     }
     let mut run: Vec<Pos2> = Vec::new();
     let trace = Stroke::new(1.8, READOUT);
@@ -813,10 +1117,30 @@ pub fn draw_plot(ui: &mut Ui, pts: &[(f64, f64)], lo: f64, hi: f64, x_unit: &str
         p.add(egui::Shape::line(run, trace));
     }
     p.rect_stroke(plot, 0.0, Stroke::new(1.0, ETCH), egui::StrokeKind::Inside);
-    let xl = if x_unit.is_empty() { "x".to_string() } else { format!("x [{x_unit}]") };
-    let yl = if y_unit.is_empty() { "y".to_string() } else { format!("y [{y_unit}]") };
-    p.text(Pos2::new(plot.center().x, rect.bottom() - 4.0), egui::Align2::CENTER_BOTTOM, xl, legend_font(11.0), LEGEND);
-    p.text(Pos2::new(rect.left() + 4.0, rect.top() + 2.0), egui::Align2::LEFT_TOP, yl, legend_font(11.0), LEGEND);
+    let xl = if x_unit.is_empty() {
+        "x".to_string()
+    } else {
+        format!("x [{x_unit}]")
+    };
+    let yl = if y_unit.is_empty() {
+        "y".to_string()
+    } else {
+        format!("y [{y_unit}]")
+    };
+    p.text(
+        Pos2::new(plot.center().x, rect.bottom() - 4.0),
+        egui::Align2::CENTER_BOTTOM,
+        xl,
+        legend_font(11.0),
+        LEGEND,
+    );
+    p.text(
+        Pos2::new(rect.left() + 4.0, rect.top() + 2.0),
+        egui::Align2::LEFT_TOP,
+        yl,
+        legend_font(11.0),
+        LEGEND,
+    );
 }
 
 fn round_tick(v: f64, step: f64) -> f64 {
@@ -832,7 +1156,14 @@ pub fn run() -> eframe::Result<()> {
         .with_min_inner_size([360.0, 480.0])
         .with_title("calcbench")
         .with_app_id("calcbench");
-    eframe::run_native("calcbench", eframe::NativeOptions { viewport, ..Default::default() }, Box::new(|cc| Ok(Box::new(Shell(App::opened(&cc.egui_ctx))))))
+    eframe::run_native(
+        "calcbench",
+        eframe::NativeOptions {
+            viewport,
+            ..Default::default()
+        },
+        Box::new(|cc| Ok(Box::new(Shell(App::opened(&cc.egui_ctx))))),
+    )
 }
 
 pub struct Shell(pub App);
@@ -846,7 +1177,17 @@ impl eframe::App for Shell {
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 fn android_main(app: android_activity::AndroidApp) {
-    android_logger::init_once(android_logger::Config::default().with_max_level(log::LevelFilter::Info));
-    let opts = eframe::NativeOptions { android_app: Some(app), renderer: eframe::Renderer::Glow, ..Default::default() };
-    let _ = eframe::run_native("calcbench", opts, Box::new(|cc| Ok(Box::new(Shell(App::new(&cc.egui_ctx))))));
+    android_logger::init_once(
+        android_logger::Config::default().with_max_level(log::LevelFilter::Info),
+    );
+    let opts = eframe::NativeOptions {
+        android_app: Some(app),
+        renderer: eframe::Renderer::Glow,
+        ..Default::default()
+    };
+    let _ = eframe::run_native(
+        "calcbench",
+        opts,
+        Box::new(|cc| Ok(Box::new(Shell(App::new(&cc.egui_ctx))))),
+    );
 }

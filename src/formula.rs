@@ -71,11 +71,19 @@ pub fn get(id: &str) -> Option<&'static Formula> {
 }
 
 pub fn search(query: &str) -> Vec<&'static Formula> {
-    let words: Vec<String> = query.to_lowercase().split_whitespace().map(str::to_string).collect();
+    let words: Vec<String> = query
+        .to_lowercase()
+        .split_whitespace()
+        .map(str::to_string)
+        .collect();
     all()
         .iter()
         .filter(|f| {
-            let hay = format!("{} {} {} {} {}", f.id, f.name, f.tags, f.category, f.equation).to_lowercase();
+            let hay = format!(
+                "{} {} {} {} {}",
+                f.id, f.name, f.tags, f.category, f.equation
+            )
+            .to_lowercase();
             words.iter().all(|w| hay.contains(w.as_str()))
         })
         .collect()
@@ -96,17 +104,37 @@ impl Solution {
 }
 
 const PREFIXABLE: &[&str] = &[
-    "V", "A", "ohm", "F", "H", "Hz", "W", "s", "m", "J", "N", "Pa", "C", "T", "S", "g", "bit", "Wb", "Wh", "B", "m^3", "W/m", "J/kg", "ohm m",
+    "V", "A", "ohm", "F", "H", "Hz", "W", "s", "m", "J", "N", "Pa", "C", "T", "S", "g", "bit",
+    "Wb", "Wh", "B", "m^3", "W/m", "J/kg", "ohm m",
 ];
 
 pub fn engineering(value: f64, unit: &str, digits: usize) -> String {
     use crate::engine::fmt_sig;
     if value == 0.0 || !value.is_finite() || !PREFIXABLE.contains(&unit) {
-        return if unit.is_empty() { fmt_sig(value, digits) } else { format!("{} {unit}", fmt_sig(value, digits)) };
+        return if unit.is_empty() {
+            fmt_sig(value, digits)
+        } else {
+            format!("{} {unit}", fmt_sig(value, digits))
+        };
     }
-    let table = [(-15, "f"), (-12, "p"), (-9, "n"), (-6, "u"), (-3, "m"), (0, ""), (3, "k"), (6, "M"), (9, "G"), (12, "T")];
+    let table = [
+        (-15, "f"),
+        (-12, "p"),
+        (-9, "n"),
+        (-6, "u"),
+        (-3, "m"),
+        (0, ""),
+        (3, "k"),
+        (6, "M"),
+        (9, "G"),
+        (12, "T"),
+    ];
     let exp = (value.abs().log10() / 3.0).floor() as i32 * 3;
-    let (e, p) = table.iter().find(|(e, _)| *e == exp.clamp(-15, 12)).copied().unwrap_or((0, ""));
+    let (e, p) = table
+        .iter()
+        .find(|(e, _)| *e == exp.clamp(-15, 12))
+        .copied()
+        .unwrap_or((0, ""));
     let scaled = value / 10f64.powi(e);
     format!("{} {p}{unit}", fmt_sig(scaled, digits))
 }
@@ -121,12 +149,17 @@ fn compile(f: &Formula) -> Result<Compiled, String> {
     let (lhs, rhs) = f.equation.split_once('=').ok_or("equation needs an =")?;
     let l = expr::parse(lhs, &names)?;
     let r = expr::parse(rhs, &names)?;
-    Ok(Compiled { residual: Expr::Bin('-', Box::new(l), Box::new(r)), names })
+    Ok(Compiled {
+        residual: Expr::Bin('-', Box::new(l), Box::new(r)),
+        names,
+    })
 }
 
 fn grid(v: &Var) -> Vec<f64> {
     let mut pts = Vec::new();
-    let lo = v.min.unwrap_or(if v.signed { f64::NEG_INFINITY } else { 0.0 });
+    let lo = v
+        .min
+        .unwrap_or(if v.signed { f64::NEG_INFINITY } else { 0.0 });
     let hi = v.max.unwrap_or(f64::INFINITY);
     let mut e = -30.0;
     while e <= 30.0 {
@@ -152,7 +185,11 @@ fn grid(v: &Var) -> Vec<f64> {
 fn bisect(f: &dyn Fn(f64) -> f64, mut a: f64, mut b: f64) -> f64 {
     let mut fa = f(a);
     for _ in 0..300 {
-        let m = if a > 0.0 && b > 0.0 && b / a > 4.0 { (a * b).sqrt() } else { 0.5 * (a + b) };
+        let m = if a > 0.0 && b > 0.0 && b / a > 4.0 {
+            (a * b).sqrt()
+        } else {
+            0.5 * (a + b)
+        };
         if m == a || m == b {
             break;
         }
@@ -172,11 +209,17 @@ fn bisect(f: &dyn Fn(f64) -> f64, mut a: f64, mut b: f64) -> f64 {
 
 pub fn solve(f: &Formula, target: &str, known: &HashMap<String, f64>) -> Result<f64, String> {
     let c = compile(f)?;
-    let ti = c.names.iter().position(|n| n == target).ok_or_else(|| format!("{} has no variable {target}", f.id))?;
+    let ti = c
+        .names
+        .iter()
+        .position(|n| n == target)
+        .ok_or_else(|| format!("{} has no variable {target}", f.id))?;
     let mut values = vec![0.0; c.names.len()];
     for (i, n) in c.names.iter().enumerate() {
         if i != ti {
-            values[i] = *known.get(n).ok_or_else(|| format!("missing value for {n}"))?;
+            values[i] = *known
+                .get(n)
+                .ok_or_else(|| format!("missing value for {n}"))?;
         }
     }
     let var = &f.vars[ti];
@@ -203,13 +246,15 @@ pub fn solve(f: &Formula, target: &str, known: &HashMap<String, f64>) -> Result<
             roots.push(p);
         }
         if fp.is_finite() {
-            if let Some((q, fq)) = prev {
-                if fq != 0.0 && fp != 0.0 && (fq < 0.0) != (fp < 0.0) {
-                    let r = bisect(&eval, q, p);
-                    let fr = eval(r);
-                    if fr.abs() <= 1e-6 * scale(r).max(1e-300) {
-                        roots.push(r);
-                    }
+            if let Some((q, fq)) = prev
+                && fq != 0.0
+                && fp != 0.0
+                && (fq < 0.0) != (fp < 0.0)
+            {
+                let r = bisect(&eval, q, p);
+                let fr = eval(r);
+                if fr.abs() <= 1e-6 * scale(r).max(1e-300) {
+                    roots.push(r);
                 }
             }
             prev = Some((p, fp));
@@ -221,7 +266,11 @@ pub fn solve(f: &Formula, target: &str, known: &HashMap<String, f64>) -> Result<
         return Err(format!("no solution for {target} with those values"));
     }
     let log_dist = |r: f64| {
-        if r > 0.0 && var.x > 0.0 { (r / var.x).ln().abs() } else { (r - var.x).abs() + 1e3 }
+        if r > 0.0 && var.x > 0.0 {
+            (r / var.x).ln().abs()
+        } else {
+            (r - var.x).abs() + 1e3
+        }
     };
     roots.sort_by(|a, b| log_dist(*a).partial_cmp(&log_dist(*b)).unwrap());
     Ok(roots[0])
@@ -234,35 +283,69 @@ pub fn solve_with_units(
 ) -> Result<Solution, String> {
     let mut known = HashMap::new();
     for (sym, text) in inputs {
-        let var = f.vars.iter().find(|v| v.s == *sym).ok_or_else(|| format!("{} has no variable {sym}", f.id))?;
+        let var = f
+            .vars
+            .iter()
+            .find(|v| v.s == *sym)
+            .ok_or_else(|| format!("{} has no variable {sym}", f.id))?;
         let value = if let Ok(n) = text.trim().parse::<f64>() {
             n
         } else {
             let target = if var.u.is_empty() { "" } else { var.u.as_str() };
-            calc.value_in(text, target).map_err(|e| format!("{sym}: {e}"))?
+            calc.value_in(text, target)
+                .map_err(|e| format!("{sym}: {e}"))?
         };
         known.insert(sym.clone(), value);
     }
-    let missing: Vec<&Var> = f.vars.iter().filter(|v| !known.contains_key(&v.s)).collect();
+    let missing: Vec<&Var> = f
+        .vars
+        .iter()
+        .filter(|v| !known.contains_key(&v.s))
+        .collect();
     match missing.as_slice() {
         [one] => {
             let value = solve(f, &one.s, &known)?;
-            Ok(Solution { symbol: one.s.clone(), name: one.n.clone(), value, unit: one.u.clone() })
+            Ok(Solution {
+                symbol: one.s.clone(),
+                name: one.n.clone(),
+                value,
+                unit: one.u.clone(),
+            })
         }
         [] => Err("every variable is given: leave one out to solve for it".into()),
         many => Err(format!(
             "give {} more value(s): missing {}",
             many.len() - 1,
-            many.iter().map(|v| v.s.as_str()).collect::<Vec<_>>().join(", ")
+            many.iter()
+                .map(|v| v.s.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
         )),
     }
 }
 
 pub fn pretty(src: &str) -> String {
     const GREEK: &[(&str, &str)] = &[
-        ("omega", "ω"), ("Omega", "Ω"), ("theta", "θ"), ("lambda", "λ"), ("tau", "τ"), ("rho", "ρ"), ("mu0", "μ0"), ("mu", "μ"),
-        ("eps0", "ε0"), ("epsr", "εr"), ("epsilon", "ε"), ("sigma", "σ"), ("delta", "δ"), ("phi", "φ"), ("alpha", "α"), ("beta", "β"),
-        ("gamma", "γ"), ("eta", "η"), ("nu", "ν"), ("pi", "π"),
+        ("omega", "ω"),
+        ("Omega", "Ω"),
+        ("theta", "θ"),
+        ("lambda", "λ"),
+        ("tau", "τ"),
+        ("rho", "ρ"),
+        ("mu0", "μ0"),
+        ("mu", "μ"),
+        ("eps0", "ε0"),
+        ("epsr", "εr"),
+        ("epsilon", "ε"),
+        ("sigma", "σ"),
+        ("delta", "δ"),
+        ("phi", "φ"),
+        ("alpha", "α"),
+        ("beta", "β"),
+        ("gamma", "γ"),
+        ("eta", "η"),
+        ("nu", "ν"),
+        ("pi", "π"),
     ];
     let mut out = String::new();
     let chars: Vec<char> = src.chars().collect();
@@ -277,11 +360,13 @@ pub fn pretty(src: &str) -> String {
             let word: String = chars[start..i].iter().collect();
             let mut rendered = word.clone();
             for (k, v) in GREEK {
-                if let Some(rest) = word.strip_prefix(k) {
-                    if rest.is_empty() || rest.starts_with('_') || rest.chars().all(|c| c.is_ascii_digit()) {
-                        rendered = format!("{v}{}", rest.replace('_', ""));
-                        break;
-                    }
+                if let Some(rest) = word.strip_prefix(k)
+                    && (rest.is_empty()
+                        || rest.starts_with('_')
+                        || rest.chars().all(|c| c.is_ascii_digit()))
+                {
+                    rendered = format!("{v}{}", rest.replace('_', ""));
+                    break;
                 }
             }
             if let Some((a, b)) = rendered.split_once('_') {
@@ -312,7 +397,12 @@ pub fn pretty(src: &str) -> String {
                         j += 1;
                     }
                 }
-                if exp.replace('/', "").chars().all(|c| c.is_ascii_digit() || c == '-') && !exp.is_empty() {
+                if exp
+                    .replace('/', "")
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || c == '-')
+                    && !exp.is_empty()
+                {
                     out.push_str(&superscript(&exp));
                 } else {
                     out.push('^');
@@ -331,8 +421,19 @@ pub fn pretty(src: &str) -> String {
 fn superscript(s: &str) -> String {
     s.chars()
         .map(|c| match c {
-            '0' => '⁰', '1' => '¹', '2' => '²', '3' => '³', '4' => '⁴', '5' => '⁵', '6' => '⁶', '7' => '⁷', '8' => '⁸', '9' => '⁹',
-            '-' => '⁻', '/' => '⁄', c => c,
+            '0' => '⁰',
+            '1' => '¹',
+            '2' => '²',
+            '3' => '³',
+            '4' => '⁴',
+            '5' => '⁵',
+            '6' => '⁶',
+            '7' => '⁷',
+            '8' => '⁸',
+            '9' => '⁹',
+            '-' => '⁻',
+            '/' => '⁄',
+            c => c,
         })
         .collect()
 }
@@ -340,7 +441,16 @@ fn superscript(s: &str) -> String {
 fn subscript(s: &str) -> String {
     s.chars()
         .map(|c| match c {
-            '0' => '₀', '1' => '₁', '2' => '₂', '3' => '₃', '4' => '₄', '5' => '₅', '6' => '₆', '7' => '₇', '8' => '₈', '9' => '₉',
+            '0' => '₀',
+            '1' => '₁',
+            '2' => '₂',
+            '3' => '₃',
+            '4' => '₄',
+            '5' => '₅',
+            '6' => '₆',
+            '7' => '₇',
+            '8' => '₈',
+            '9' => '₉',
             c => c,
         })
         .collect()

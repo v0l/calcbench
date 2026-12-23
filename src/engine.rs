@@ -1,9 +1,12 @@
 use fend_core::{Context, CustomUnitAttribute as Attr};
 
-const KEYWORDS: &[&str] = &["to", "as", "in", "of", "sf", "dp", "mod", "per", "xor", "and", "or"];
+const KEYWORDS: &[&str] = &[
+    "to", "as", "in", "of", "sf", "dp", "mod", "per", "xor", "and", "or",
+];
 const FUNCTIONS: &[&str] = &[
-    "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "ln", "log", "log2", "log10", "sqrt", "cbrt",
-    "abs", "exp", "floor", "ceil", "round", "real", "imag", "conj", "arg", "sum", "min", "max",
+    "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "ln", "log", "log2",
+    "log10", "sqrt", "cbrt", "abs", "exp", "floor", "ceil", "round", "real", "imag", "conj", "arg",
+    "sum", "min", "max",
 ];
 const CONSTANTS: &[&str] = &["pi", "e", "i", "tau", "phi", "x", "y", "z", "t", "n"];
 
@@ -15,16 +18,66 @@ struct LogUnit {
 }
 
 const LOG_UNITS: &[LogUnit] = &[
-    LogUnit { name: "dbm", reference: "mW", factor: 1.0, divisor: 10.0 },
-    LogUnit { name: "dbw", reference: "W", factor: 1.0, divisor: 10.0 },
-    LogUnit { name: "dbv", reference: "V", factor: 1.0, divisor: 20.0 },
-    LogUnit { name: "dbmv", reference: "mV", factor: 1.0, divisor: 20.0 },
-    LogUnit { name: "dbuv", reference: "uV", factor: 1.0, divisor: 20.0 },
-    LogUnit { name: "dbu", reference: "V", factor: 0.774_596_669_241_483_4, divisor: 20.0 },
-    LogUnit { name: "dbi", reference: "", factor: 1.0, divisor: 10.0 },
-    LogUnit { name: "dbd", reference: "", factor: 1.640_590_4, divisor: 10.0 },
-    LogUnit { name: "dbc", reference: "", factor: 1.0, divisor: 10.0 },
-    LogUnit { name: "db", reference: "", factor: 1.0, divisor: 10.0 },
+    LogUnit {
+        name: "dbm",
+        reference: "mW",
+        factor: 1.0,
+        divisor: 10.0,
+    },
+    LogUnit {
+        name: "dbw",
+        reference: "W",
+        factor: 1.0,
+        divisor: 10.0,
+    },
+    LogUnit {
+        name: "dbv",
+        reference: "V",
+        factor: 1.0,
+        divisor: 20.0,
+    },
+    LogUnit {
+        name: "dbmv",
+        reference: "mV",
+        factor: 1.0,
+        divisor: 20.0,
+    },
+    LogUnit {
+        name: "dbuv",
+        reference: "uV",
+        factor: 1.0,
+        divisor: 20.0,
+    },
+    LogUnit {
+        name: "dbu",
+        reference: "V",
+        factor: 0.774_596_669_241_483_4,
+        divisor: 20.0,
+    },
+    LogUnit {
+        name: "dbi",
+        reference: "",
+        factor: 1.0,
+        divisor: 10.0,
+    },
+    LogUnit {
+        name: "dbd",
+        reference: "",
+        factor: 1.640_590_4,
+        divisor: 10.0,
+    },
+    LogUnit {
+        name: "dbc",
+        reference: "",
+        factor: 1.0,
+        divisor: 10.0,
+    },
+    LogUnit {
+        name: "db",
+        reference: "",
+        factor: 1.0,
+        divisor: 10.0,
+    },
 ];
 
 fn log_unit(name: &str) -> Option<&'static LogUnit> {
@@ -59,14 +112,18 @@ fn tokenize(src: &str) -> Vec<Token> {
         }
         let c = chars[i];
         let start = i;
-        let tok = if c.is_ascii_digit() || (c == '.' && chars.get(i + 1).is_some_and(|d| d.is_ascii_digit())) {
+        let tok = if c.is_ascii_digit()
+            || (c == '.' && chars.get(i + 1).is_some_and(|d| d.is_ascii_digit()))
+        {
             if c == '0' && matches!(chars.get(i + 1), Some('x' | 'X' | 'b' | 'B' | 'o' | 'O')) {
                 i += 2;
                 while i < chars.len() && (chars[i].is_ascii_hexdigit() || chars[i] == '_') {
                     i += 1;
                 }
             } else {
-                while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.' || chars[i] == '_') {
+                while i < chars.len()
+                    && (chars[i].is_ascii_digit() || chars[i] == '.' || chars[i] == '_')
+                {
                     i += 1;
                 }
                 if i < chars.len() && (chars[i] == 'e' || chars[i] == 'E') {
@@ -84,7 +141,9 @@ fn tokenize(src: &str) -> Vec<Token> {
             }
             Tok::Num(chars[start..i].iter().collect())
         } else if c.is_alphabetic() || matches!(c, '°' | '_' | '%' | 'Ω' | 'µ') {
-            while i < chars.len() && (chars[i].is_alphanumeric() || matches!(chars[i], '°' | '_' | '%' | 'Ω' | 'µ')) {
+            while i < chars.len()
+                && (chars[i].is_alphanumeric() || matches!(chars[i], '°' | '_' | '%' | 'Ω' | 'µ'))
+            {
                 i += 1;
             }
             Tok::Ident(chars[start..i].iter().collect())
@@ -115,7 +174,9 @@ fn is_unit_ident(t: &Tok) -> bool {
     match t {
         Tok::Ident(x) => {
             let l = x.to_lowercase();
-            !KEYWORDS.contains(&l.as_str()) && !FUNCTIONS.contains(&l.as_str()) && !CONSTANTS.contains(&l.as_str())
+            !KEYWORDS.contains(&l.as_str())
+                && !FUNCTIONS.contains(&l.as_str())
+                && !CONSTANTS.contains(&l.as_str())
         }
         _ => false,
     }
@@ -135,22 +196,37 @@ fn rename_idents(tokens: &mut Vec<Token>) {
                 .iter()
                 .find(|p| lower == format!("{p}ohm") || lower == format!("{p}ohms"))
             {
-                let p = if name.starts_with('M') { "M" } else if name.starts_with('G') { "G" } else { prefix };
+                let p = if name.starts_with('M') {
+                    "M"
+                } else if name.starts_with('G') {
+                    "G"
+                } else {
+                    prefix
+                };
                 let p = if lower.starts_with('k') { "k" } else { p };
                 name = format!("{p}Ω");
             }
             if let Some(long) = ["k:kilo", "m:milli", "u:micro", "n:nano", "p:pico"]
                 .iter()
-                .find_map(|p| name.strip_suffix('C').filter(|pre| pre.len() == 1 && p.starts_with(&format!("{pre}:"))).map(|_| &p[2..]))
+                .find_map(|p| {
+                    name.strip_suffix('C')
+                        .filter(|pre| pre.len() == 1 && p.starts_with(&format!("{pre}:")))
+                        .map(|_| &p[2..])
+                })
             {
                 name = format!("{long}coulomb");
             }
-            if lower == "fl" && tokens.get(i + 1).is_some_and(|t| is_keyword_or_ident(&t.tok, "oz")) {
+            if lower == "fl"
+                && tokens
+                    .get(i + 1)
+                    .is_some_and(|t| is_keyword_or_ident(&t.tok, "oz"))
+            {
                 tokens.remove(i + 1);
                 name = "floz".into();
             }
             if lower == "in" {
-                let prev_unit = i > 0 && (is_unit_ident(&tokens[i - 1].tok) || tokens[i - 1].tok == Tok::Op(')'));
+                let prev_unit = i > 0
+                    && (is_unit_ident(&tokens[i - 1].tok) || tokens[i - 1].tok == Tok::Op(')'));
                 let next_unit = tokens.get(i + 1).is_some_and(|t| is_unit_ident(&t.tok));
                 if !(prev_unit && next_unit) {
                     name = "inch".into();
@@ -163,7 +239,18 @@ fn rename_idents(tokens: &mut Vec<Token>) {
 }
 
 fn mark_temperatures(tokens: &mut [Token]) {
-    let scales = ["c", "f", "k", "°c", "°f", "celsius", "fahrenheit", "kelvin", "degc", "degf"];
+    let scales = [
+        "c",
+        "f",
+        "k",
+        "°c",
+        "°f",
+        "celsius",
+        "fahrenheit",
+        "kelvin",
+        "degc",
+        "degf",
+    ];
     let count = tokens
         .iter()
         .filter(|t| matches!(&t.tok, Tok::Ident(x) if scales.contains(&x.to_lowercase().as_str())))
@@ -196,7 +283,13 @@ fn join_compound(tokens: &mut Vec<Token>) {
         if shape {
             let space = tokens[i].space;
             tokens[i].space = true;
-            tokens.insert(i, Token { tok: Tok::Op('+'), space });
+            tokens.insert(
+                i,
+                Token {
+                    tok: Tok::Op('+'),
+                    space,
+                },
+            );
             i += 1;
         }
         i += 1;
@@ -215,18 +308,29 @@ fn wrap_divisors(tokens: &mut Vec<Token>) {
             let mut end = k + 2;
             while end + 1 < tokens.len() {
                 let next = &tokens[end + 1].tok;
-                let more = is_unit_ident(next)
-                    || matches!(next, Tok::Num(_))
-                    || *next == Tok::Op('^');
+                let more =
+                    is_unit_ident(next) || matches!(next, Tok::Num(_)) || *next == Tok::Op('^');
                 if !more {
                     break;
                 }
                 end += 1;
             }
-            tokens.insert(end + 1, Token { tok: Tok::Op(')'), space: false });
+            tokens.insert(
+                end + 1,
+                Token {
+                    tok: Tok::Op(')'),
+                    space: false,
+                },
+            );
             let space = tokens[k + 1].space;
             tokens[k + 1].space = false;
-            tokens.insert(k + 1, Token { tok: Tok::Op('('), space });
+            tokens.insert(
+                k + 1,
+                Token {
+                    tok: Tok::Op('('),
+                    space,
+                },
+            );
             k = end + 2;
         }
         k += 1;
@@ -236,12 +340,24 @@ fn wrap_divisors(tokens: &mut Vec<Token>) {
 fn expand_fuel(tokens: &mut Vec<Token>) {
     let mut i = 0;
     while i + 3 < tokens.len() {
-        let litre = ["l", "litre", "liter"].iter().any(|w| is_keyword_or_ident(&tokens[i].tok, w));
-        let per_100 = tokens[i + 1].tok == Tok::Op('/') && matches!(&tokens[i + 2].tok, Tok::Num(n) if n == "100");
+        let litre = ["l", "litre", "liter"]
+            .iter()
+            .any(|w| is_keyword_or_ident(&tokens[i].tok, w));
+        let per_100 = tokens[i + 1].tok == Tok::Op('/')
+            && matches!(&tokens[i + 2].tok, Tok::Num(n) if n == "100");
         if litre && per_100 && is_keyword_or_ident(&tokens[i + 3].tok, "km") {
             tokens.drain(i..i + 4);
             let space = i > 0;
-            let new = [Tok::Op('('), Tok::Ident("L".into()), Tok::Op('/'), Tok::Op('('), Tok::Num("100".into()), Tok::Ident("km".into()), Tok::Op(')'), Tok::Op(')')];
+            let new = [
+                Tok::Op('('),
+                Tok::Ident("L".into()),
+                Tok::Op('/'),
+                Tok::Op('('),
+                Tok::Num("100".into()),
+                Tok::Ident("km".into()),
+                Tok::Op(')'),
+                Tok::Op(')'),
+            ];
             for (n, tok) in new.into_iter().enumerate() {
                 let space = (n == 0 && space) || n == 5;
                 tokens.insert(i + n, Token { tok, space });
@@ -286,11 +402,19 @@ pub fn fmt_sig(v: f64, digits: usize) -> String {
     if (-3..=9).contains(&exp) {
         let decimals = (digits as i32 - 1 - exp).max(0) as usize;
         let s = format!("{v:.decimals$}");
-        if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s }
+        if s.contains('.') {
+            s.trim_end_matches('0').trim_end_matches('.').to_string()
+        } else {
+            s
+        }
     } else {
         let s = format!("{v:.prec$e}", prec = digits - 1);
         let (m, e) = s.split_once('e').unwrap();
-        let m = if m.contains('.') { m.trim_end_matches('0').trim_end_matches('.') } else { m };
+        let m = if m.contains('.') {
+            m.trim_end_matches('0').trim_end_matches('.')
+        } else {
+            m
+        };
         format!("{m}e{e}")
     }
 }
@@ -306,7 +430,11 @@ pub fn fmt_number(v: f64) -> String {
     if (-4..12).contains(&exp) {
         let decimals = (9 - exp).max(0) as usize;
         let s = format!("{v:.decimals$}");
-        if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s }
+        if s.contains('.') {
+            s.trim_end_matches('0').trim_end_matches('.').to_string()
+        } else {
+            s
+        }
     } else {
         let s = format!("{v:.9e}");
         let (m, e) = s.split_once('e').unwrap();
@@ -400,7 +528,9 @@ impl Calc {
 
     fn raw(&mut self, src: &str) -> Result<String, String> {
         let r = fend_core::evaluate(src, &mut self.ctx)?;
-        Ok(r.get_main_result().trim_start_matches("approx. ").to_string())
+        Ok(r.get_main_result()
+            .trim_start_matches("approx. ")
+            .to_string())
     }
 
     fn number(&mut self, src: &str) -> Result<f64, String> {
@@ -409,7 +539,11 @@ impl Calc {
     }
 
     pub fn value_in(&mut self, src: &str, unit: &str) -> Result<f64, String> {
-        let joined = if unit.trim().is_empty() { src.to_string() } else { format!("{src} to {unit}") };
+        let joined = if unit.trim().is_empty() {
+            src.to_string()
+        } else {
+            format!("{src} to {unit}")
+        };
         let normalised = normalise(&joined);
         let tokens = tokenize(&normalised);
         let (split, kw) = split_conversion(&tokens);
@@ -419,7 +553,11 @@ impl Calc {
         if let Some(v) = self.log_to_linear_value(&left, unit)? {
             return Ok(v);
         }
-        let expr = if unit.trim().is_empty() { format!("({left})") } else { format!("(({left}) to {unit})") };
+        let expr = if unit.trim().is_empty() {
+            format!("({left})")
+        } else {
+            format!("(({left}) to {unit})")
+        };
         let out = self.raw(&format!("{expr} to {} sf", self.digits + 7))?;
         parse_leading_number(&out).ok_or_else(|| format!("not a number: {out}"))
     }
@@ -430,14 +568,25 @@ impl Calc {
 
     fn log_to_linear_value(&mut self, src: &str, unit: &str) -> Result<Option<f64>, String> {
         let tokens = tokenize(src);
-        let Some((lu, value)) = log_value(&tokens) else { return Ok(None) };
+        let Some((lu, value)) = log_value(&tokens) else {
+            return Ok(None);
+        };
         let linear = lu.factor * 10f64.powf(value / lu.divisor);
         if lu.reference.is_empty() {
-            if unit.trim().is_empty() { Ok(Some(linear)) } else { Err(format!("a {} value is a ratio, not {unit}", lu.name)) }
+            if unit.trim().is_empty() {
+                Ok(Some(linear))
+            } else {
+                Err(format!("a {} value is a ratio, not {unit}", lu.name))
+            }
         } else if unit.trim().is_empty() {
             Err(format!("a {} value is in {}", lu.name, lu.reference))
         } else {
-            self.number(&format!("{} {} to {unit}", fmt_number(linear), lu.reference)).map(Some)
+            self.number(&format!(
+                "{} {} to {unit}",
+                fmt_number(linear),
+                lu.reference
+            ))
+            .map(Some)
         }
     }
 
@@ -453,10 +602,10 @@ impl Calc {
         if let Some(out) = self.log_path(&tokens[..split], &left, target.as_deref())? {
             return Ok(out);
         }
-        if let Some(t) = &target {
-            if let Some(out) = self.fuel_path(&left, t)? {
-                return Ok(out);
-            }
+        if let Some(t) = &target
+            && let Some(out) = self.fuel_path(&left, t)?
+        {
+            return Ok(out);
         }
         match self.raw(&src) {
             Ok(out) => Ok(out),
@@ -471,8 +620,12 @@ impl Calc {
         }
     }
 
-
-    fn log_path(&mut self, left_tokens: &[Token], left: &str, target: Option<&str>) -> Result<Option<String>, String> {
+    fn log_path(
+        &mut self,
+        left_tokens: &[Token],
+        left: &str,
+        target: Option<&str>,
+    ) -> Result<Option<String>, String> {
         let source = log_value(left_tokens);
         let target_log = target.and_then(|t| {
             let ts = tokenize(t);
@@ -490,9 +643,11 @@ impl Calc {
         };
         match (linear, target_log, target) {
             (None, None, _) => Ok(None),
-            (Some((lin, reference)), None, None) => {
-                Ok(Some(if reference.is_empty() { fmt_number(lin) } else { format!("{} {reference}", fmt_number(lin)) }))
-            }
+            (Some((lin, reference)), None, None) => Ok(Some(if reference.is_empty() {
+                fmt_number(lin)
+            } else {
+                format!("{} {reference}", fmt_number(lin))
+            })),
             (Some((lin, reference)), None, Some(t)) => {
                 if reference.is_empty() {
                     if t.trim().is_empty() || matches!(t.trim(), "x" | "ratio") {
@@ -501,7 +656,8 @@ impl Calc {
                         Err(format!("a dB ratio has no unit {t}"))
                     }
                 } else {
-                    self.raw(&format!("{} {reference} to {t}", fmt_number(lin))).map(Some)
+                    self.raw(&format!("{} {reference} to {t}", fmt_number(lin)))
+                        .map(Some)
                 }
             }
             (src, Some(tl), _) => {
@@ -509,9 +665,16 @@ impl Calc {
                     Some((lin, reference)) => {
                         if reference != tl.reference {
                             if reference.is_empty() || tl.reference.is_empty() {
-                                return Err(format!("cannot convert between a ratio and {}", tl.name));
+                                return Err(format!(
+                                    "cannot convert between a ratio and {}",
+                                    tl.name
+                                ));
                             }
-                            self.number(&format!("{} {reference} to {}", fmt_number(lin), tl.reference))?
+                            self.number(&format!(
+                                "{} {reference} to {}",
+                                fmt_number(lin),
+                                tl.reference
+                            ))?
                         } else {
                             lin
                         }
@@ -561,7 +724,11 @@ fn log_value(tokens: &[Token]) -> Option<(&'static LogUnit, f64)> {
         sign = -1.0;
         idx = 1;
     }
-    match (tokens.get(idx).map(|t| &t.tok), tokens.get(idx + 1).map(|t| &t.tok), tokens.len() == idx + 2) {
+    match (
+        tokens.get(idx).map(|t| &t.tok),
+        tokens.get(idx + 1).map(|t| &t.tok),
+        tokens.len() == idx + 2,
+    ) {
         (Some(Tok::Num(n)), Some(Tok::Ident(u)), true) => {
             let lu = log_unit(u)?;
             let v: f64 = n.replace('_', "").parse().ok()?;

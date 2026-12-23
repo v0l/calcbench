@@ -31,7 +31,9 @@ impl std::str::FromStr for UnitSystem {
             "metric" | "si" => Ok(UnitSystem::Metric),
             "imperial" | "us" | "uk" => Ok(UnitSystem::Imperial),
             "mixed" | "both" => Ok(UnitSystem::Mixed),
-            other => Err(format!("units system is metric, imperial or mixed, not {other}")),
+            other => Err(format!(
+                "units system is metric, imperial or mixed, not {other}"
+            )),
         }
     }
 }
@@ -55,17 +57,27 @@ fn default_keep_files() -> u32 {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { units_system: UnitSystem::Metric, precision: 10, keep_files: default_keep_files() }
+        Settings {
+            units_system: UnitSystem::Metric,
+            precision: 10,
+            keep_files: default_keep_files(),
+        }
     }
 }
 
 impl Settings {
     fn check(&self) -> Result<(), String> {
         if !(MIN_PRECISION..=MAX_PRECISION).contains(&self.precision) {
-            return Err(format!("precision is {MIN_PRECISION} to {MAX_PRECISION}, not {}", self.precision));
+            return Err(format!(
+                "precision is {MIN_PRECISION} to {MAX_PRECISION}, not {}",
+                self.precision
+            ));
         }
         if !(MIN_KEEP_FILES..=MAX_KEEP_FILES).contains(&self.keep_files) {
-            return Err(format!("keep_files is {MIN_KEEP_FILES} to {MAX_KEEP_FILES}, not {}", self.keep_files));
+            return Err(format!(
+                "keep_files is {MIN_KEEP_FILES} to {MAX_KEEP_FILES}, not {}",
+                self.keep_files
+            ));
         }
         Ok(())
     }
@@ -77,7 +89,11 @@ impl Settings {
     }
 
     pub fn keys() -> Vec<String> {
-        vec!["units_system".to_string(), "precision".to_string(), "keep_files".to_string()]
+        vec![
+            "units_system".to_string(),
+            "precision".to_string(),
+            "keep_files".to_string(),
+        ]
     }
 
     pub fn precisions() -> &'static [u32] {
@@ -88,7 +104,10 @@ impl Settings {
             "units_system" => Ok(self.units_system.to_string()),
             "precision" => Ok(self.precision.to_string()),
             "keep_files" => Ok(self.keep_files.to_string()),
-            other => Err(format!("no setting {other}: known settings are {}", Settings::keys().join(", "))),
+            other => Err(format!(
+                "no setting {other}: known settings are {}",
+                Settings::keys().join(", ")
+            )),
         }
     }
 
@@ -96,14 +115,25 @@ impl Settings {
         match key {
             "units_system" => self.units_system = value.parse()?,
             "precision" => {
-                let n: u32 = value.trim().parse().map_err(|_| format!("precision is a whole number, not {value}"))?;
+                let n: u32 = value
+                    .trim()
+                    .parse()
+                    .map_err(|_| format!("precision is a whole number, not {value}"))?;
                 self.precision = n;
             }
             "keep_files" => {
-                let n: u32 = value.trim().parse().map_err(|_| format!("keep_files is a whole number, not {value}"))?;
+                let n: u32 = value
+                    .trim()
+                    .parse()
+                    .map_err(|_| format!("keep_files is a whole number, not {value}"))?;
                 self.keep_files = n;
             }
-            other => return Err(format!("no setting {other}: known settings are {}", Settings::keys().join(", "))),
+            other => {
+                return Err(format!(
+                    "no setting {other}: known settings are {}",
+                    Settings::keys().join(", ")
+                ));
+            }
         }
         self.check()
     }
@@ -135,7 +165,10 @@ pub fn load() -> Settings {
         return match Settings::parse(&text) {
             Ok(s) => s,
             Err(e) => {
-                warn!("settings {} are unreadable, using defaults: {e}", store.display());
+                warn!(
+                    "settings {} are unreadable, using defaults: {e}",
+                    store.display()
+                );
                 Settings::default()
             }
         };
@@ -156,14 +189,20 @@ fn migrate() -> Settings {
                 s
             }
             Err(e) => {
-                warn!("{} was not usable settings, starting from defaults: {e}", seed.display());
+                warn!(
+                    "{} was not usable settings, starting from defaults: {e}",
+                    seed.display()
+                );
                 Settings::default()
             }
         },
         Err(_) => Settings::default(),
     };
     save(&settings).ok();
-    if let Err(e) = std::fs::write(&done, format!("calcbench settings schema {SCHEMA_VERSION}\n")) {
+    if let Err(e) = std::fs::write(
+        &done,
+        format!("calcbench settings schema {SCHEMA_VERSION}\n"),
+    ) {
         warn!("could not record the seed migration: {e}");
     }
     settings

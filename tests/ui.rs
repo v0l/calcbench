@@ -1,6 +1,6 @@
 use calcbench::app::{App, Tab};
 use egui_kittest::Harness;
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 
 struct Screen {
     ctx: egui::Context,
@@ -16,7 +16,14 @@ impl Screen {
         let ctx = egui::Context::default();
         let mut app = App::new(&ctx);
         app.tab = tab;
-        let mut s = Screen { ctx, app, width, texts: Vec::new(), right: 0.0, widest: String::new() };
+        let mut s = Screen {
+            ctx,
+            app,
+            width,
+            texts: Vec::new(),
+            right: 0.0,
+            widest: String::new(),
+        };
         s.settle();
         s
     }
@@ -24,7 +31,10 @@ impl Screen {
     fn settle(&mut self) {
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(self.width, 4000.0));
         for _ in 0..3 {
-            let raw = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let raw = egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            };
             let app = &mut self.app;
             let mut out = self.ctx.run_ui(raw, |ui| app.show(ui));
             out.textures_delta.clear();
@@ -58,7 +68,10 @@ fn converter_shows_the_expression_result() {
 fn clicking_convert_evaluates_the_typed_expression() {
     let mut h = Harness::builder()
         .with_size(egui::vec2(900.0, 760.0))
-        .build_ui_state(|ui, app: &mut App| app.show(ui), App::new(&egui::Context::default()));
+        .build_ui_state(
+            |ui, app: &mut App| app.show(ui),
+            App::new(&egui::Context::default()),
+        );
     h.run();
     h.state_mut().line = "60 mph to m/s".into();
     h.get_by_label("convert").click();
@@ -67,14 +80,24 @@ fn clicking_convert_evaluates_the_typed_expression() {
     h.state_mut().line = "1 m + 1 s".into();
     h.get_by_label("convert").click();
     h.run();
-    assert!(h.state().line_result.as_ref().unwrap().as_ref().unwrap_err().contains("incompatible"));
+    assert!(
+        h.state()
+            .line_result
+            .as_ref()
+            .unwrap()
+            .as_ref()
+            .unwrap_err()
+            .contains("incompatible")
+    );
 }
 
 #[test]
 fn bad_dimensions_show_an_error_on_screen() {
     let mut s = Screen::new(Tab::Convert, 900.0);
     s.app.line = "1 m + 1 s".into();
-    s.app.line_result = Some(Err("cannot convert from s to m: units 'second' and 'meter' are incompatible".into()));
+    s.app.line_result = Some(Err(
+        "cannot convert from s to m: units 'second' and 'meter' are incompatible".into(),
+    ));
     s.settle();
     assert!(s.text().contains("incompatible"), "{}", s.text());
 }
@@ -93,7 +116,12 @@ fn constants_search_lists_matching_cards() {
     s.app.const_query = "electron mass".into();
     s.settle();
     let t = s.text();
-    assert!(t.contains("electron mass") && t.contains("CODATA 2022") && t.contains("9.1093837139e-31 kg"), "{t}");
+    assert!(
+        t.contains("electron mass")
+            && t.contains("CODATA 2022")
+            && t.contains("9.1093837139e-31 kg"),
+        "{t}"
+    );
     assert!(t.contains("copy value") || t.contains("COPY VALUE"), "{t}");
 }
 
@@ -150,14 +178,20 @@ fn plot_draws_with_units_on_the_axes() {
 fn plot_samples_the_expression() {
     let e = calcbench::expr::parse("x^2", &["x".to_string()]).unwrap();
     let pts = calcbench::app::sample(&e, -2.0, 2.0, 4);
-    assert_eq!(pts, vec![(-2.0, 4.0), (-1.0, 1.0), (0.0, 0.0), (1.0, 1.0), (2.0, 4.0)]);
+    assert_eq!(
+        pts,
+        vec![(-2.0, 4.0), (-1.0, 1.0), (0.0, 0.0), (1.0, 1.0), (2.0, 4.0)]
+    );
 }
 
 #[test]
 fn tools_tab_shows_bases_and_codes() {
     let s = Screen::new(Tab::Tools, 900.0);
     let t = s.text();
-    assert!(t.contains("CAFE") && t.contains("1100 1010 1111 1110"), "{t}");
+    assert!(
+        t.contains("CAFE") && t.contains("1100 1010 1111 1110"),
+        "{t}"
+    );
     assert!(t.contains("100 nF"), "{t}");
     assert!(t.to_lowercase().contains("yellow"), "{t}");
 }
@@ -180,8 +214,21 @@ fn settings_tab_reads_and_saves_the_store() {
 
 #[test]
 fn narrow_phone_width_has_no_horizontal_overflow() {
-    for tab in [Tab::Convert, Tab::Constants, Tab::Formulas, Tab::Calculator, Tab::Plot, Tab::Tools, Tab::Settings] {
+    for tab in [
+        Tab::Convert,
+        Tab::Constants,
+        Tab::Formulas,
+        Tab::Calculator,
+        Tab::Plot,
+        Tab::Tools,
+        Tab::Settings,
+    ] {
         let s = Screen::new(tab, 360.0);
-        assert!(s.right <= 361.0, "{tab:?} reaches {} with {:?}", s.right, s.widest);
+        assert!(
+            s.right <= 361.0,
+            "{tab:?} reaches {} with {:?}",
+            s.right,
+            s.widest
+        );
     }
 }

@@ -1,7 +1,8 @@
 use calcbench::engine::Calc;
 
 fn num(c: &mut Calc, expr: &str, unit: &str) -> f64 {
-    c.value_in(expr, unit).unwrap_or_else(|e| panic!("{expr}: {e}"))
+    c.value_in(expr, unit)
+        .unwrap_or_else(|e| panic!("{expr}: {e}"))
 }
 
 fn close(a: f64, b: f64) {
@@ -47,7 +48,10 @@ fn known_conversions() {
     ];
     for (expr, unit, want) in table {
         let got = num(&mut c, expr, unit);
-        assert!((got - want).abs() <= 1e-8 * want.abs(), "{expr} to {unit}: {got} vs {want}");
+        assert!(
+            (got - want).abs() <= 1e-8 * want.abs(),
+            "{expr} to {unit}: {got} vs {want}"
+        );
     }
 }
 
@@ -108,13 +112,34 @@ fn complex_numbers_and_functions() {
 fn every_listed_quantity_has_a_working_unit() {
     let mut c = Calc::new();
     for (expr, unit) in [
-        ("1 m^2", "ft^2"), ("1 acre", "m^2"), ("1 L", "m^3"), ("1 year", "s"), ("1 g", "kg"), ("1 m/s^2", "ft/s^2"),
-        ("1 lbf", "N"), ("1 J", "kWh"), ("1 rad", "deg"), ("1 kHz", "Hz"), ("1 MB", "bit"), ("1 A", "mA"),
-        ("1 H", "uH"), ("1 C", "mC"), ("1 weber", "maxwell"), ("1 tesla", "gauss"), ("1 lumen", "cd sr"),
-        ("1 lux", "lm/m^2"), ("1 Gy", "cGy"), ("1 Sv", "rem"), ("1 N m", "ft lbf"), ("1 gal/min", "L/s"),
-        ("1 g/mL", "kg/L"), ("1 mol/L", "mol/m^3"), ("1 ppm", ""),
+        ("1 m^2", "ft^2"),
+        ("1 acre", "m^2"),
+        ("1 L", "m^3"),
+        ("1 year", "s"),
+        ("1 g", "kg"),
+        ("1 m/s^2", "ft/s^2"),
+        ("1 lbf", "N"),
+        ("1 J", "kWh"),
+        ("1 rad", "deg"),
+        ("1 kHz", "Hz"),
+        ("1 MB", "bit"),
+        ("1 A", "mA"),
+        ("1 H", "uH"),
+        ("1 C", "mC"),
+        ("1 weber", "maxwell"),
+        ("1 tesla", "gauss"),
+        ("1 lumen", "cd sr"),
+        ("1 lux", "lm/m^2"),
+        ("1 Gy", "cGy"),
+        ("1 Sv", "rem"),
+        ("1 N m", "ft lbf"),
+        ("1 gal/min", "L/s"),
+        ("1 g/mL", "kg/L"),
+        ("1 mol/L", "mol/m^3"),
+        ("1 ppm", ""),
     ] {
-        c.value_in(expr, unit).unwrap_or_else(|e| panic!("{expr} to {unit}: {e}"));
+        c.value_in(expr, unit)
+            .unwrap_or_else(|e| panic!("{expr} to {unit}: {e}"));
     }
 }
 
