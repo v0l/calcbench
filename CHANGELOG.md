@@ -6,6 +6,17 @@ All notable changes to calcbench are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-23
+
+### Fixed
+- The Arch package depends on the window libraries, so calcbench no longer panics at start on a clean install.
+
+### Added
+- Arch package `calcbench-bin` on the AUR, and Debian packages from apt.v0l.io.
+- Desktop file and icon in the Linux archive.
+- Rotating log of failed conversions and formula errors, with `calcbench log` to find, read, export and set its level.
+- Window settings (units system, precision, kept log files) are saved, and `calcbench config` reads and changes them. The CLI uses the same precision.
+
 ## [0.1.0] - 2026-11-17
 
 ### Added

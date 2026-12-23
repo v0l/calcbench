@@ -119,7 +119,7 @@ fn startup_block_names_the_version_platform_and_paths() {
     let s = Sandbox::new("startup");
     s.run(&["log", "path"]);
     let text = s.wait_for("starting");
-    assert!(text.contains("calcbench 0.1.0 starting"), "{text}");
+    assert!(text.contains(concat!("calcbench ", env!("CARGO_PKG_VERSION"), " starting")), "{text}");
     assert!(text.contains("linux"), "{text}");
     assert!(text.contains("settings.toml"), "{text}");
 }

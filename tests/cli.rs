@@ -69,6 +69,6 @@ fn helpers() {
 
 #[test]
 fn version_and_help() {
-    assert!(run(&["--version"]).1.starts_with("calcbench 0.1.0"));
+    assert!(run(&["--version"]).1.starts_with(concat!("calcbench ", env!("CARGO_PKG_VERSION"))));
     assert!(run(&["--help"]).1.contains("usage:"));
 }

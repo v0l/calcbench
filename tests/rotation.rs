@@ -29,7 +29,7 @@ fn secrets_do_not_reach_the_log() {
     let _ = std::fs::remove_dir_all(&dir);
     assert!(!text.contains("token="), "{text}");
     assert!(!text.contains("hunter2"), "{text}");
-    assert!(text.contains("calcbench 0.1.0 starting"), "{text}");
+    assert!(text.contains(concat!("calcbench ", env!("CARGO_PKG_VERSION"), " starting")), "{text}");
 }
 
 #[test]
